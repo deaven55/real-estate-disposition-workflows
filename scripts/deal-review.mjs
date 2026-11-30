@@ -59,6 +59,14 @@ function page(deals, message, nonce) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <details><summary>North Carolina parcel lookup</summary>
+    <form id="parcel-form" class="draft">
+      <label>County parcel ID <input name="parcel" required pattern="[0-9]{6,20}" inputmode="numeric"></label>
+      <button type="submit" disabled>Look up parcel</button>
+      <p role="status" id="parcel-result"></p>
+      <small>Uses NC OneMap county records. Assessed value and last transfer date are research inputs.</small>
+    </form>
+  </details>
   <details><summary>Add a deal</summary>
     <form class="draft" method="post" action="/intake">
       <input type="hidden" name="csrf" value="${csrf}">
@@ -186,6 +194,31 @@ function page(deals, message, nonce) {
       window.location.assign("/deals.csv?ids=" + encodeURIComponent(ids));
     });
     filterDeals();
+    const parcelForm = document.querySelector("#parcel-form");
+    const parcelButton = parcelForm.querySelector("button");
+    const parcelResult = document.querySelector("#parcel-result");
+    parcelButton.disabled = false;
+    parcelForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      parcelButton.disabled = true;
+      parcelResult.textContent = "Looking up the parcel…";
+      try {
+        const id = new FormData(parcelForm).get("parcel");
+        const response = await fetch("/parcel?pin=" + encodeURIComponent(id));
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        parcelResult.textContent = data.length ? data.map((p) => [
+          p.siteadd, p.scity, p.cntyname, "Parcel " + p.parno,
+          p.gisacres > 0 ? p.gisacres.toFixed(2) + " GIS acres" : "",
+          p.parval > 0 ? "Reported parcel value: " + new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(p.parval) : "",
+          p.saledate ? "Last recorded transfer: " + new Date(p.saledate).toISOString().slice(0,10) : "",
+        ].filter(Boolean).join(" · ")).join(" | ") : "No parcel matched that ID.";
+      } catch (error) {
+        parcelResult.textContent = error.message || "Parcel lookup unavailable.";
+      } finally {
+        parcelButton.disabled = false;
+      }
+    });
     const sale = document.querySelector("#sale-calc");
     sale.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -327,10 +360,29 @@ function page(deals, message, nonce) {
 const server = createServer(async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
   const nonce = randomBytes(18).toString("base64");
-  response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
+  response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
   if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end("Invalid review host");
   const url = new URL(request.url, "http://" + host);
   try {
+    if (request.method === "GET" && url.pathname === "/parcel") {
+      const pin = url.searchParams.get("pin") || "";
+      const json = (status, value) => response.writeHead(status, {"Content-Type":"application/json"}).end(JSON.stringify(value));
+      if (!/^[0-9]{6,20}$/.test(pin)) return json(400, {error:"Enter a numeric parcel ID."});
+      const endpoint = new URL("https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1/query");
+      endpoint.search = new URLSearchParams({
+        f:"json", where:"parno = '" + pin + "' OR altparno = '" + pin + "'",
+        outFields:"parno,siteadd,scity,cntyname,gisacres,parval,saledate",
+        returnGeometry:"false", resultRecordCount:"8",
+      });
+      try {
+        const upstream = await fetch(endpoint, {signal:AbortSignal.timeout(10000)});
+        const result = await upstream.json();
+        if (!upstream.ok || !Array.isArray(result.features)) throw new Error("Invalid response");
+        return json(200, result.features.map((feature) => feature.attributes));
+      } catch {
+        return json(502, {error:"NC OneMap is unavailable. Try again later."});
+      }
+    }
     if (request.method === "GET" && url.pathname === "/deals.csv") {
       const ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean);
       if (ids.length > 100 || ids.some((id) => !/^[a-z0-9]{20,64}$/.test(id))) {

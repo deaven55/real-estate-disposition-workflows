@@ -31,3 +31,7 @@ python3 scripts/index-catawba-sales.py /tmp/ws-catawba-sales.csv /tmp/wholestack
 ```
 
 The dashboard reads this index on request. You can set WHOLESTACK_COUNTY_SALES to a different index path. The index stores recent sales marked VALID SALE and excludes owner and mailing information. Zero building value is a screening filter. It does not establish whether the parcel had improvements at sale or whether the land can be built on.
+
+## Cloudflare Worker migration
+
+The Worker shares the dashboard renderer and routes with Codespaces. The provided Wrangler configuration starts with its public route and preview URLs disabled. Before enabling a production URL, protect it with Cloudflare Access and restrict the policy to the operator. The Worker also requires a Cloudflare-verified identity that matches WHOLESTACK_OPERATOR_EMAIL. Set WHOLESTACK_REVIEW_ORIGIN to the exact HTTPS dashboard origin and WHOLESTACK_REVIEW_CONVEX_URL to the Convex HTTP actions origin. Store the same dedicated WHOLESTACK_REVIEW_TOKEN as a secret in Convex and the Worker. The county sales feature reads the catawba-sales JSON key from the optional COUNTY_SALES KV binding.

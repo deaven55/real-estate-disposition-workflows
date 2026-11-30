@@ -128,9 +128,11 @@
         "jsonBody": "={\n  \"property_address\": \"{{ $json.address }}, {{ $json.city }}, {{ $json.state }} {{ $json.zip }}\",\n  \"address_normalized\": \"{{ $json.addressNormalized }}\",\n  \"city\": \"{{ $json.city }}\",\n  \"state\": \"{{ $json.state }}\",\n  \"zip\": \"{{ $json.zip }}\",\n  \"property_type\": \"{{ $json.propertyType }}\",\n  \"beds\": {{ $json.beds || 0 }},\n  \"baths\": {{ $json.baths || 0 }},\n  \"sqft\": {{ $json.sqft || 0 }},\n  \"asking_price\": {{ $json.askingPrice }},\n  \"arv\": {{ $json.arv }},\n  \"repair_estimate\": {{ $json.repairEstimate }},\n  \"repair_scope\": \"{{ $json.repairScope }}\",\n  \"margin\": {{ $json.margin }},\n  \"deal_score\": {{ $json.dealScore }},\n  \"best_strategy\": \"{{ $json.bestStrategy }}\",\n  \"comp_confidence\": \"{{ $json.compConfidence }}\",\n  \"source_type\": \"{{ $json.source }}\",\n  \"photos\": {{ JSON.stringify($json.driveLink ? [$json.driveLink] : []) }}\n}",
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueErrorOutput"
     },
     {
       "id": "triggerDistribution",
@@ -192,7 +194,25 @@
         "text": "=🏠 New WholeStack deal: {{ $('Calculate Score').first().json.address }} | Score: {{ $('Calculate Score').first().json.dealScore }}/100 | ${{ $('Calculate Score').first().json.askingPrice }} | {{ $('Calculate Score').first().json.margin }}% margin | {{ $('Calculate Score').first().json.bestStrategy }}",
         "otherOptions": {}
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"success\":false,\"error\":\"Deal could not be stored\"}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "a0723d77-4e6e-4dbb-83eb-9946c03216e1",
+      "name": "Respond Storage Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        656,
+        256
+      ]
     }
   ],
   "connections": {
@@ -263,6 +283,13 @@
         [
           {
             "node": "Trigger Distribution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Storage Error",
             "type": "main",
             "index": 0
           }

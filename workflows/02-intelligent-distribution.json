@@ -36,7 +36,8 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "contentType": "json"
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "ifActive",
@@ -103,7 +104,8 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "contentType": "json"
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "queryBuyers",
@@ -136,7 +138,8 @@
             }
           ]
         }
-      }
+      },
+      "disabled": true
     },
     {
       "id": "smartMatch",
@@ -212,7 +215,8 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ text: '⚠️ *No Matching Buyers*\\n\\nDeal: ' + $json.deal.address + ', ' + $json.deal.city + '\\nMarket: ' + $json.deal.zip + '\\nPrice: $' + $json.deal.askingPrice.toLocaleString() + '\\n\\nAction: Recruit buyers for this market or expand deal criteria.' }) }}"
-      }
+      },
+      "disabled": true
     },
     {
       "id": "respondNoBuyers",
@@ -280,7 +284,8 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "contentType": "json"
-      }
+      },
+      "disabled": true
     },
     {
       "id": "wait",
@@ -359,6 +364,23 @@
           "responseCode": 200
         }
       }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":false,\"error\":\"Distribution dependency failed\"}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "e77d642f-de47-4de3-afd3-d1514f6ab27d",
+      "name": "Respond Distribution Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -960,
+        304
+      ]
     }
   ],
   "connections": {
@@ -378,6 +400,13 @@
         [
           {
             "node": "IF Deal Staged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Distribution Error",
             "type": "main",
             "index": 0
           }
@@ -407,6 +436,13 @@
         [
           {
             "node": "Query Buyers from Close CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Distribution Error",
             "type": "main",
             "index": 0
           }

@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 SOURCE = "https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/"
+GASTON_SOURCE = "https://www.gastongov.com/669/Tax-Foreclosure-Sales"
 HEADERS = ("address", "lrk/reid", "auction date", "starting bid", "case #")
 
 
@@ -76,11 +77,64 @@ def candidates(html, today):
     return list(records.values())
 
 
+class VisibleText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.hidden = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.hidden = True
+        if tag in ("li", "p", "br", "div"):
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.hidden = False
+        if tag in ("li", "p"):
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def gaston_candidates(html, today):
+    page = VisibleText()
+    page.feed(html)
+    body = "".join(page.parts)
+    if "Tax Foreclosure Sales" not in body:
+        raise ValueError("Gaston auction page was not recognized")
+
+    records = {}
+    sections = re.split(r"Parcel\s*#?\s*:\s*", body, flags=re.I)
+    for section in sections[1:]:
+        fields = [
+            re.match(r"([^\n]+)", section),
+            re.search(r"Physical Address:\s*([^\n]+)", section, re.I),
+            re.search(r"Sale Date:\s*([A-Za-z]+ \d{1,2}, \d{4})", section, re.I),
+            re.search(r"Starting Bid(?:\s*\([^)]*\))?:\s*(\$[\d,.]+)", section, re.I),
+            re.search(r"File Number:\s*([\w-]+)", section, re.I),
+        ]
+        if not all(fields):
+            raise ValueError("A Gaston notice is missing required fields")
+        parcel, address, date_text, bid, case = (match.group(1).strip() for match in fields)
+        sale_date = datetime.strptime(date_text, "%B %d, %Y").date()
+        if sale_date >= today:
+            key = f"nc:gaston:tax-foreclosure:{case.upper()}:{parcel}"
+            records[key] = dict(key=key, address=address, parcel=parcel, auctionDate=sale_date.isoformat(),
+                                startingBid=bid, sourceUrl=GASTON_SOURCE, caseNumber=case)
+    if len(sections) == 1 and "do not have any foreclosure auctions scheduled" not in body.lower():
+        raise ValueError("Gaston auction listing format was not recognized")
+    return list(records.values())
+
+
 @dataclass(frozen=True)
 class CountySource:
     url: str
     timezone: str
-    ingest_path: str
+    ingest_path: str | None
     parse: Callable[[str, date], list[dict[str, str]]]
 
 
@@ -91,6 +145,12 @@ SOURCES = {
         ingest_path="/lead-discovery/catawba",
         parse=candidates,
     ),
+    "nc-gaston-tax-foreclosure": CountySource(
+        url=GASTON_SOURCE,
+        timezone="America/New_York",
+        ingest_path=None,
+        parse=gaston_candidates,
+    ),
 }
 
 
@@ -100,6 +160,8 @@ def main():
     parser.add_argument("--source", choices=SOURCES, default="nc-catawba-tax-foreclosure")
     args = parser.parse_args()
     source = SOURCES[args.source]
+    if not args.preview and source.ingest_path is None:
+        parser.error("This source currently supports preview only")
     with urlopen(Request(source.url, headers={"User-Agent": "WholeStack public county notice reader"}), timeout=30) as response:
         html = response.read(4_000_001)
     if len(html) > 4_000_000:

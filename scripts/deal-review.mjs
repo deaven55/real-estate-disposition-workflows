@@ -5,6 +5,14 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const host = "127.0.0.1:4173";
+const remoteOrigin = process.env.WHOLESTACK_PRIVATE_CODESPACE === "1"
+  ? `https://${process.env.CODESPACE_NAME}-4173.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`
+  : null;
+if (remoteOrigin && (!process.env.CODESPACE_NAME || !process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN)) {
+  throw new Error("Private Codespaces mode requires the Codespaces forwarding environment");
+}
+const allowedHosts = new Set([host, ...(remoteOrigin ? [new URL(remoteOrigin).host, "localhost:4173"] : [])]);
+const allowedOrigins = new Set(["http://" + host, ...(remoteOrigin ? [remoteOrigin] : [])]);
 const csrf = randomBytes(32).toString("hex");
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
@@ -49,7 +57,7 @@ function page(deals, message) {
 const server = createServer(async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
-  if (request.headers.host !== host) return response.writeHead(403).end();
+  if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end();
   const url = new URL(request.url, "http://" + host);
   try {
     if (request.method === "GET" && url.pathname === "/") {
@@ -58,7 +66,7 @@ const server = createServer(async (request, response) => {
       return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : ""));
     }
     if (request.method === "POST" && url.pathname === "/approve") {
-      if (request.headers.origin !== "http://" + host ||
+      if (!allowedOrigins.has(request.headers.origin) ||
           !request.headers["content-type"]?.startsWith("application/x-www-form-urlencoded")) {
         return response.writeHead(403).end();
       }

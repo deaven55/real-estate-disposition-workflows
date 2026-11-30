@@ -82,6 +82,16 @@ function page(deals, message, nonce) {
       <p><label>Repairs you plan to pay for ($) <input name="repairs" type="number" required min="0" step="any" value="0" inputmode="decimal"></label></p>
       <fieldset>
         <legend>Vacant land costs (optional)</legend>
+        <details>
+          <summary>Land due-diligence checklist</summary>
+          <p>Use this checklist to review the parcel. Checks are temporary and clear when you reload or screen another deal.</p>
+          <p><label><input type="checkbox"> Parcel ID, acreage, and boundaries checked</label></p>
+          <p><label><input type="checkbox"> Zoning and intended use checked</label></p>
+          <p><label><input type="checkbox"> Legal access, frontage, and easements checked</label></p>
+          <p><label><input type="checkbox"> Utilities and well or septic feasibility checked</label></p>
+          <p><label><input type="checkbox"> Floodplain, drainage, and terrain checked</label></p>
+          <p><label><input type="checkbox"> Comparable closed land sales reviewed</label></p>
+        </details>
         <p><label>Survey and due diligence ($) <input name="survey" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <p><label>Utilities, access, and site work ($) <input name="site" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <small>Enter only costs you expect to pay. Keep costs already entered under repairs out of these fields. Blank fields count as zero.</small>

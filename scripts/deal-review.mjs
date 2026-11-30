@@ -84,6 +84,7 @@ function page(deals, message, nonce) {
     <label>Find a property <input id="deal-search" type="search" placeholder="Street, city, or ZIP"></label>
     <label>Approval status <select id="deal-status"><option value="">All</option><option value="staged">Awaiting approval</option><option value="approved">Approved</option></select></label>
     <label>Sort deals <select id="deal-sort"><option value="recent">Newest first</option><option value="score">Highest score</option><option value="asking">Lowest asking price</option></select></label>
+    <button id="export-deals" type="button" disabled>Download filtered CSV</button>
     <p id="deal-count" role="status"></p>
   </div>
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
@@ -118,6 +119,28 @@ function page(deals, message, nonce) {
       if (sort.value === "asking") sorted.sort((a, b) => Number(a.dataset.asking) - Number(b.dataset.asking));
       const table = dealRows[0].parentElement;
       table.append(...sorted);
+    });
+    const exportDeals = document.querySelector("#export-deals");
+    exportDeals.disabled = !dealRows.length;
+    exportDeals.addEventListener("click", () => {
+      const rows = [...document.querySelectorAll("tr[data-approval]:not([hidden])")];
+      const quote = (value) => {
+        const text = String(value);
+        const safe = /^[\\s]*[=+@-]/.test(text) ? "'" + text : text;
+        return '"' + safe.replaceAll('"', '""') + '"';
+      };
+      const data = [["Property", "Asking price", "ARV", "Repair estimate", "Score", "Approval"]];
+      for (const row of rows) {
+        const screen = row.querySelector(".screen-deal");
+        data.push([row.querySelector("th").firstChild.textContent, row.dataset.asking, screen.dataset.arv,
+          screen.dataset.repairs, row.dataset.score, row.dataset.approval]);
+      }
+      const csv = data.map((row) => row.map(quote).join(",")).join("\\r\\n");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+      link.download = "wholestack-deals.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     });
     filterDeals();
     const sale = document.querySelector("#sale-calc");

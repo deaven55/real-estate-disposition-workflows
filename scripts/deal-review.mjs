@@ -57,7 +57,7 @@ function page(deals, message) {
 const server = createServer(async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
-  if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end();
+  if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end("Invalid review host");
   const url = new URL(request.url, "http://" + host);
   try {
     if (request.method === "GET" && url.pathname === "/") {
@@ -66,9 +66,14 @@ const server = createServer(async (request, response) => {
       return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : ""));
     }
     if (request.method === "POST" && url.pathname === "/approve") {
-      if (!allowedOrigins.has(request.headers.origin) ||
-          !request.headers["content-type"]?.startsWith("application/x-www-form-urlencoded")) {
-        return response.writeHead(403).end();
+      const origin = request.headers.origin;
+      const sameOriginNavigation = request.headers["sec-fetch-site"] === "same-origin";
+      if (request.headers["sec-fetch-site"] === "cross-site" ||
+          (origin !== undefined && !allowedOrigins.has(origin) && !(remoteOrigin && sameOriginNavigation))) {
+        return response.writeHead(403).end("Invalid approval origin");
+      }
+      if (!request.headers["content-type"]?.startsWith("application/x-www-form-urlencoded")) {
+        return response.writeHead(415).end("Invalid approval form content type");
       }
       let body = "";
       for await (const chunk of request) {
@@ -76,7 +81,7 @@ const server = createServer(async (request, response) => {
         if (body.length > 2048) return response.writeHead(413).end();
       }
       const form = new URLSearchParams(body);
-      if (form.get("csrf") !== csrf) return response.writeHead(403).end();
+      if (form.get("csrf") !== csrf) return response.writeHead(403).end("Approval form expired. Reload the queue and retry.");
       const dealId = form.get("dealId");
       if (!dealId || !/^[a-z0-9]{20,64}$/.test(dealId)) return response.writeHead(400).end("Invalid deal ID");
       await convex("staging:approveDeal", { dealId });

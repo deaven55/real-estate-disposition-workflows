@@ -26,7 +26,7 @@ async function convex(name, args) {
 }
 
 function page(deals, message, nonce) {
-  const rows = deals.map((deal) => `<tr>
+  const rows = deals.map((deal) => `<tr data-approval="${deal.active ? "approved" : "staged"}">
     <th scope="row">${escape(deal.address)}<br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score)}</td>
     <td data-label="Approval">${deal.active ? "Approved" : `<form method="post" action="/approve">
@@ -45,6 +45,7 @@ function page(deals, message, nonce) {
     thead{background:#eceaf8}td{white-space:nowrap}
     button{background:#4e3188;color:white;border:0;border-radius:.4rem;padding:.65rem 1rem;font:inherit;cursor:pointer}
     :focus-visible{outline:3px solid #26114e;outline-offset:3px}
+    tr[hidden]{display:none}
     textarea{box-sizing:border-box;width:100%;font:inherit;margin:.5rem 0;min-height:5rem}
     .draft{margin:1rem 0;padding:1rem;background:white;border:1px solid #dce0eb;border-radius:.8rem}
     @media(max-width:600px){
@@ -79,6 +80,11 @@ function page(deals, message, nonce) {
   </details>
   <p>Edit and copy an approved deal’s draft, then paste it into <strong>WholeStack Test SMS</strong> on your iPhone. Enter one recipient yourself and review before sending.</p>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
+  <div class="draft">
+    <label>Find a property <input id="deal-search" type="search" placeholder="Street, city, or ZIP"></label>
+    <label>Approval status <select id="deal-status"><option value="">All</option><option value="staged">Awaiting approval</option><option value="approved">Approved</option></select></label>
+    <p id="deal-count" role="status"></p>
+  </div>
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
   <th>Property</th><th>Asking price</th><th>ARV</th><th>Score</th><th>Approval</th>
   </tr></thead><tbody>${rows || '<tr><td colspan="5">No deals available.</td></tr>'}</tbody></table></div>
@@ -87,6 +93,23 @@ function page(deals, message, nonce) {
       <textarea rows="3">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label><button type="button" data-copy-draft>Copy message</button> <span role="status"></span></article>`).join("")}
   </details>` : ""}</main>
   <script nonce="${nonce}">
+    const search = document.querySelector("#deal-search");
+    const approval = document.querySelector("#deal-status");
+    const dealRows = [...document.querySelectorAll("tr[data-approval]")];
+    function filterDeals() {
+      const terms = search.value.toLowerCase().trim().split(/\\s+/);
+      let count = 0;
+      for (const row of dealRows) {
+        const address = row.querySelector("th").firstChild.textContent.toLowerCase();
+        row.hidden = !terms.every((term) => address.includes(term)) ||
+          Boolean(approval.value && row.dataset.approval !== approval.value);
+        if (!row.hidden) count++;
+      }
+      document.querySelector("#deal-count").textContent = count + " of " + dealRows.length + " deals";
+    }
+    search.addEventListener("input", filterDeals);
+    approval.addEventListener("change", filterDeals);
+    filterDeals();
     const sale = document.querySelector("#sale-calc");
     sale.addEventListener("submit", (event) => {
       event.preventDefault();

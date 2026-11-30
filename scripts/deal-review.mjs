@@ -80,6 +80,12 @@ function page(deals, message, nonce) {
       <p><label>Expected sale price ($) <input name="price" type="number" required min="1" step="any" inputmode="decimal"></label></p>
       <p><label>Selling costs (%) <input name="rate" type="number" required min="0" max="100" step="any" value="7" inputmode="decimal"></label></p>
       <p><label>Repairs you plan to pay for ($) <input name="repairs" type="number" required min="0" step="any" value="0" inputmode="decimal"></label></p>
+      <fieldset>
+        <legend>Vacant land costs (optional)</legend>
+        <p><label>Survey and due diligence ($) <input name="survey" type="number" min="0" step="any" inputmode="decimal"></label></p>
+        <p><label>Utilities, access, and site work ($) <input name="site" type="number" min="0" step="any" inputmode="decimal"></label></p>
+        <small>Enter only costs you expect to pay. Keep costs already entered under repairs out of these fields. Blank fields count as zero.</small>
+      </fieldset>
       <p><label>Mortgage payoff ($, optional) <input name="payoff" type="number" min="0" step="any" inputmode="decimal"></label></p>
       <fieldset>
         <legend>Investor offer limit (optional)</legend>
@@ -153,12 +159,13 @@ function page(deals, message, nonce) {
       const fields = new FormData(sale);
       const price = Number(fields.get("price"));
       const cost = price * Number(fields.get("rate")) / 100;
-      const beforePayoff = price - cost - Number(fields.get("repairs"));
+      const siteCosts = Number(fields.get("survey")) + Number(fields.get("site"));
+      const beforePayoff = price - cost - Number(fields.get("repairs")) - siteCosts;
       const money = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"});
       const after = fields.get("payoff") === "" ? "" :
         " After payoff: " + money.format(beforePayoff - Number(fields.get("payoff"))) + ".";
       document.querySelector("#sale-result").textContent =
-        "Selling costs: " + money.format(cost) + ". Before payoff: " + money.format(beforePayoff) + "." + after;
+        "Selling costs: " + money.format(cost) + (siteCosts ? ". Land costs: " + money.format(siteCosts) : "") + ". Before payoff: " + money.format(beforePayoff) + "." + after;
       if (fields.get("profit") !== "") {
         const buyerLimit = beforePayoff - Number(fields.get("profit")) - Number(fields.get("buyerCosts"));
         const contractLimit = buyerLimit - Number(fields.get("assignment"));

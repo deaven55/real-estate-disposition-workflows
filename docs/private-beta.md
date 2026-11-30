@@ -20,3 +20,14 @@ npm run review:private
 ```
 
 The command prints the dashboard link. In the Ports pane, verify port 4173 is Private. For a fresh checkout, follow [deal review setup](deal-review.md) first. The dashboard requires a running Codespace and access to the configured Convex development deployment. The n8n workflow templates have a separate restore procedure in the same setup guide.
+
+## Catawba County sale candidates
+
+Rebuild the local index with the county's published CSV:
+
+```sh
+curl -fL https://gis.catawbacountync.gov/DataWarehouse/csv/catco_pa.csv -o /tmp/ws-catawba-sales.csv
+python3 scripts/index-catawba-sales.py /tmp/ws-catawba-sales.csv /tmp/wholestack-catawba-index.json
+```
+
+The dashboard reads this index on request. You can set WHOLESTACK_COUNTY_SALES to a different index path. The index stores recent sales marked VALID SALE and excludes owner and mailing information. Zero building value is a screening filter. It does not establish whether the parcel had improvements at sale or whether the land can be built on.

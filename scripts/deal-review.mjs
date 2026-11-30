@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -59,6 +60,16 @@ function page(deals, message, nonce) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <details><summary>Catawba County sale candidates</summary>
+    <form id="comp-search" class="draft">
+      <label>Comp ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric"></label>
+      <label>County building value <select name="kind"><option value="land">No building value</option><option value="improved">Has building value</option></select></label>
+      <button type="submit" disabled>Find county sales</button>
+      <p>Recent transfers marked valid by the county. Check location, condition, and use before treating a sale as a comp.</p>
+      <p role="status" id="comp-search-result"></p>
+      <ul id="comp-search-list"></ul>
+    </form>
+  </details>
   <details><summary>North Carolina parcel lookup</summary>
     <form id="parcel-form" class="draft">
       <label>County parcel ID <input name="parcel" required pattern="[0-9]{6,20}" inputmode="numeric"></label>
@@ -194,6 +205,34 @@ function page(deals, message, nonce) {
       window.location.assign("/deals.csv?ids=" + encodeURIComponent(ids));
     });
     filterDeals();
+    const compSearch = document.querySelector("#comp-search");
+    const compStatus = document.querySelector("#comp-search-result");
+    const compList = document.querySelector("#comp-search-list");
+    const compButton = compSearch.querySelector("button");
+    compButton.disabled = false;
+    compSearch.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      compButton.disabled = true;
+      compList.replaceChildren();
+      compStatus.textContent = "Finding county sales…";
+      try {
+        const response = await fetch("/county-sales?" + new URLSearchParams(new FormData(compSearch)));
+        const rows = await response.json();
+        if (!response.ok) throw new Error(rows.error);
+        compStatus.textContent = rows.length ? rows.length + " recent candidate sales" : "No matching sales in the county index.";
+        const dollars = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0});
+        for (const row of rows) {
+          const item = document.createElement("li");
+          item.textContent = (row.address && row.address !== "NULL" ? row.address : "Parcel " + row.parcel) +
+            " · " + row.sold + " · " + dollars.format(row.price) + " · " + row.acres + " acres";
+          compList.append(item);
+        }
+      } catch (error) {
+        compStatus.textContent = error.message || "County sales unavailable.";
+      } finally {
+        compButton.disabled = false;
+      }
+    });
     const parcelForm = document.querySelector("#parcel-form");
     const parcelButton = parcelForm.querySelector("button");
     const parcelResult = document.querySelector("#parcel-result");
@@ -364,6 +403,23 @@ const server = createServer(async (request, response) => {
   if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end("Invalid review host");
   const url = new URL(request.url, "http://" + host);
   try {
+    if (request.method === "GET" && url.pathname === "/county-sales") {
+      const zip = url.searchParams.get("zip") || "";
+      const kind = url.searchParams.get("kind");
+      const json = (status, value) => response.writeHead(status, {"Content-Type":"application/json"}).end(JSON.stringify(value));
+      if (!/^[0-9]{5}$/.test(zip) || !["land", "improved"].includes(kind)) {
+        return json(400, {error:"Choose a five-digit ZIP and building value filter."});
+      }
+      try {
+        const path = process.env.WHOLESTACK_COUNTY_SALES || "/tmp/wholestack-catawba-index.json";
+        const rows = JSON.parse(await readFile(path, "utf8"));
+        const results = rows.filter((row) => row.zip === zip && row.land === (kind === "land"))
+          .sort((a, b) => b.sold.localeCompare(a.sold)).slice(0, 20);
+        return json(200, results);
+      } catch {
+        return json(503, {error:"The county sales index is unavailable."});
+      }
+    }
     if (request.method === "GET" && url.pathname === "/parcel") {
       const pin = url.searchParams.get("pin") || "";
       const json = (status, value) => response.writeHead(status, {"Content-Type":"application/json"}).end(JSON.stringify(value));

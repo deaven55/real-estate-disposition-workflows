@@ -25,11 +25,11 @@ async function convex(name, args) {
   return JSON.parse(stdout);
 }
 
-function page(deals, message) {
+function page(deals, message, nonce) {
   const rows = deals.map((deal) => `<tr>
-    <th scope="row">${escape(deal.address)}</th><td>${currency.format(deal.askingPrice)}</td>
-    <td>${currency.format(deal.arv)}</td><td>${escape(deal.score)}</td>
-    <td>${deal.active ? "Approved" : `<form method="post" action="/approve">
+    <th scope="row">${escape(deal.address)}</th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
+    <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score)}</td>
+    <td data-label="Approval">${deal.active ? "Approved" : `<form method="post" action="/approve">
       <input type="hidden" name="csrf" value="${csrf}">
       <button name="dealId" value="${escape(deal.id)}" aria-label="Approve ${escape(deal.address)}">Approve</button>
     </form>`}</td></tr>`).join("");
@@ -45,34 +45,58 @@ function page(deals, message) {
     thead{background:#eceaf8}td{white-space:nowrap}
     button{background:#4e3188;color:white;border:0;border-radius:.4rem;padding:.65rem 1rem;font:inherit;cursor:pointer}
     :focus-visible{outline:3px solid #26114e;outline-offset:3px}
+    textarea{box-sizing:border-box;width:100%;font:inherit;margin:.5rem 0;min-height:5rem}
+    .draft{margin:1rem 0;padding:1rem;background:white;border:1px solid #dce0eb;border-radius:.8rem}
+    @media(max-width:600px){
+      thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+      table,tbody,tr{display:block}
+      tr{padding:.65rem;border-bottom:1px solid #dce0eb}
+      td,th{display:block;border:0;padding:.4rem;white-space:normal}
+      td[data-label]{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+      td[data-label]::before{content:attr(data-label);font-weight:600}
+    }
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
-  <details><summary>Manual buyer outreach on iPhone</summary>
-    <p>For an approved deal, open <strong>WholeStack Test SMS</strong> in Shortcuts. Enter one buyer's number and review your message before continuing. Replies appear in Messages.</p>
-    <label for="buyer-message">Copy and edit this message</label>
-    <p><textarea id="buyer-message" rows="4" readonly style="box-sizing:border-box;width:100%;font:inherit">Hi [First name], it's Robert. I have a property in [City] at [Asking price]. Would you like the details?</textarea></p>
-  </details>
+  <p>Edit and copy an approved deal’s draft, then paste it into <strong>WholeStack Test SMS</strong> on your iPhone. Enter one recipient yourself and review before sending.</p>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
   <th>Property</th><th>Asking price</th><th>ARV</th><th>Score</th><th>Approval</th>
   </tr></thead><tbody>${rows || '<tr><td colspan="5">No deals available.</td></tr>'}</tbody></table></div>
   ${deals.some((deal) => deal.active) ? `<details><summary>Buyer message drafts for approved deals</summary>
-    ${deals.filter((deal) => deal.active).map((deal) => `<p><label><strong>${escape(deal.address)}</strong><br>
-      <textarea rows="3" readonly style="box-sizing:border-box;width:100%;font:inherit">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label></p>`).join("")}
-  </details>` : ""}</main></html>`;
+    ${deals.filter((deal) => deal.active).map((deal) => `<article class="draft"><label><strong>${escape(deal.address)}</strong><br>
+      <textarea rows="3">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label><button type="button" data-copy-draft>Copy message</button> <span role="status"></span></article>`).join("")}
+  </details>` : ""}</main>
+  <script nonce="${nonce}">
+    for (const button of document.querySelectorAll("[data-copy-draft]")) {
+      button.addEventListener("click", async () => {
+        const draft = button.closest(".draft");
+        const message = draft.querySelector("textarea");
+        const status = draft.querySelector("[role=status]");
+        try {
+          await navigator.clipboard.writeText(message.value);
+          status.textContent = "Copied";
+        } catch {
+          message.focus();
+          message.select();
+          status.textContent = "Use your device’s Copy action.";
+        }
+      });
+    }
+  </script></html>`;
 }
 
 const server = createServer(async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
-  response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+  const nonce = randomBytes(18).toString("base64");
+  response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
   if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end("Invalid review host");
   const url = new URL(request.url, "http://" + host);
   try {
     if (request.method === "GET" && url.pathname === "/") {
       const deals = await convex("staging:listReviewDeals", {});
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : ""));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : "", nonce));
     }
     if (request.method === "POST" && url.pathname === "/approve") {
       const origin = request.headers.origin;

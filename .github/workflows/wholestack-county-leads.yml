@@ -1,5 +1,10 @@
 name: WholeStack county lead discovery
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/wholestack-county-leads.yml'
+      - 'scripts/discover-catawba-leads.py'
   schedule:
     - cron: '23 12 * * *'
   workflow_dispatch:

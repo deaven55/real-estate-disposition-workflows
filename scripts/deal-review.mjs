@@ -26,7 +26,7 @@ async function convex(name, args) {
 }
 
 function page(deals, message, nonce) {
-  const rows = deals.map((deal) => `<tr data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score)}" data-asking="${escape(deal.askingPrice)}">
+  const rows = deals.map((deal) => `<tr data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score)}" data-asking="${escape(deal.askingPrice)}">
     <th scope="row">${escape(deal.address)}<br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score)}</td>
     <td data-label="Approval">${deal.active ? "Approved" : `<form method="post" action="/approve">
@@ -124,23 +124,8 @@ function page(deals, message, nonce) {
     exportDeals.disabled = !dealRows.length;
     exportDeals.addEventListener("click", () => {
       const rows = [...document.querySelectorAll("tr[data-approval]:not([hidden])")];
-      const quote = (value) => {
-        const text = String(value);
-        const safe = /^[\\s]*[=+@-]/.test(text) ? "'" + text : text;
-        return '"' + safe.replaceAll('"', '""') + '"';
-      };
-      const data = [["Property", "Asking price", "ARV", "Repair estimate", "Score", "Approval"]];
-      for (const row of rows) {
-        const screen = row.querySelector(".screen-deal");
-        data.push([row.querySelector("th").firstChild.textContent, row.dataset.asking, screen.dataset.arv,
-          screen.dataset.repairs, row.dataset.score, row.dataset.approval]);
-      }
-      const csv = data.map((row) => row.map(quote).join(",")).join("\\r\\n");
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
-      link.download = "wholestack-deals.csv";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      const ids = rows.map((row) => row.dataset.dealId).join(",");
+      window.location.assign("/deals.csv?ids=" + encodeURIComponent(ids));
     });
     filterDeals();
     const sale = document.querySelector("#sale-calc");
@@ -215,6 +200,29 @@ const server = createServer(async (request, response) => {
   if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end("Invalid review host");
   const url = new URL(request.url, "http://" + host);
   try {
+    if (request.method === "GET" && url.pathname === "/deals.csv") {
+      const ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean);
+      if (ids.length > 100 || ids.some((id) => !/^[a-z0-9]{20,64}$/.test(id))) {
+        return response.writeHead(400).end("Invalid deal selection");
+      }
+      const deals = ids.length ? await convex("staging:listReviewDeals", {}) : [];
+      const byId = new Map(deals.map((deal) => [deal.id, deal]));
+      const rows = [...new Set(ids)].map((id) => byId.get(id)).filter(Boolean);
+      const quote = (value) => {
+        const text = String(value ?? "");
+        const safe = /^\s*[=+@-]/.test(text) ? "'" + text : text;
+        return '"' + safe.replaceAll('"', '""') + '"';
+      };
+      const csv = [["Property", "Asking price", "ARV", "Repair estimate", "Score", "Approval"],
+        ...rows.map((deal) => [deal.address, deal.askingPrice, deal.arv, deal.repairEstimate, deal.score,
+          deal.active ? "approved" : "staged"])]
+        .map((row) => row.map(quote).join(",")).join("\r\n");
+      response.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="wholestack-deals.csv"',
+      });
+      return response.end(csv);
+    }
     if (request.method === "GET" && url.pathname === "/") {
       const deals = await convex("staging:listReviewDeals", {});
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });

@@ -68,6 +68,7 @@ function page(deals, message, nonce) {
         <legend>Investor offer limit (optional)</legend>
         <p><label>Buyer’s target profit ($) <input name="profit" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <p><label>Buyer’s acquisition, holding, and financing costs ($) <input name="buyerCosts" type="number" min="0" step="any" inputmode="decimal"></label></p>
+        <p><label>Seller’s asking price ($) <input name="asking" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <p><label>Target assignment fee ($) <input name="assignment" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <small>For this calculation, use the expected resale price and expected resale costs above. Blank costs and fee are treated as zero.</small>
       </fieldset>
@@ -105,6 +106,16 @@ function page(deals, message, nonce) {
           ? " No nonnegative seller contract price meets these inputs."
           : " Maximum buyer price: " + money.format(buyerLimit) +
             ". Maximum seller contract price: " + money.format(contractLimit) + ".";
+        if (fields.get("asking") !== "") {
+          const asking = Number(fields.get("asking"));
+          const availableFee = buyerLimit - asking;
+          const gap = contractLimit - asking;
+          document.querySelector("#sale-result").textContent +=
+            (availableFee < 0 ? " Asking price exceeds the buyer limit by " + money.format(-availableFee) + "."
+              : " Maximum assignment fee at asking price: " + money.format(availableFee) + ".") +
+            (gap < 0 ? " Asking price is " + money.format(-gap) + " above the target contract limit."
+              : " Asking price leaves " + money.format(gap) + " above the target assignment fee.");
+        }
       }
     });
     document.querySelector("#sale-submit").disabled = false;

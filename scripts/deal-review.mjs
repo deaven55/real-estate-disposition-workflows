@@ -48,8 +48,10 @@ function page(deals, message) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
-  <details><summary>Send a test message on iPhone</summary>
-    <p>Open the Shortcuts app and tap <strong>WholeStack Test SMS</strong>. Enter your own phone number and a test message. Check the result in Messages.</p>
+  <details><summary>Manual buyer outreach on iPhone</summary>
+    <p>For an approved deal, open <strong>WholeStack Test SMS</strong> in Shortcuts. Enter one buyer's number and review your message before continuing. Replies appear in Messages.</p>
+    <label for="buyer-message">Copy and edit this message</label>
+    <p><textarea id="buyer-message" rows="4" readonly style="box-sizing:border-box;width:100%;font:inherit">Hi [First name], it's Robert. I have a property in [City] at [Asking price]. Would you like the details?</textarea></p>
   </details>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>

@@ -26,9 +26,9 @@ async function convex(name, args) {
 }
 
 function page(deals, message, nonce) {
-  const rows = deals.map((deal) => `<tr data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score)}" data-asking="${escape(deal.askingPrice)}">
+  const rows = deals.map((deal) => `<tr data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
     <th scope="row">${escape(deal.address)}<br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
-    <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score)}</td>
+    <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score ?? "Unscored")}</td>
     <td data-label="Approval">${deal.active ? "Approved" : `<form method="post" action="/approve">
       <input type="hidden" name="csrf" value="${csrf}">
       <button name="dealId" value="${escape(deal.id)}" aria-label="Approve ${escape(deal.address)}">Approve</button>
@@ -130,7 +130,10 @@ function page(deals, message, nonce) {
     sort.addEventListener("change", () => {
       if (!dealRows.length) return;
       const sorted = [...dealRows];
-      if (sort.value === "score") sorted.sort((a, b) => Number(b.dataset.score) - Number(a.dataset.score));
+      if (sort.value === "score") {
+        const score = (row) => row.dataset.score === "" ? -1 : Number(row.dataset.score);
+        sorted.sort((a, b) => score(b) - score(a));
+      }
       if (sort.value === "asking") sorted.sort((a, b) => Number(a.dataset.asking) - Number(b.dataset.asking));
       const table = dealRows[0].parentElement;
       table.append(...sorted);

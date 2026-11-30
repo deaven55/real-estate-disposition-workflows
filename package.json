@@ -2,7 +2,8 @@
   "name": "wholestack-deal-review",
   "private": true,
   "scripts": {
-    "deal-review": "node scripts/deal-review.mjs"
+    "deal-review": "node scripts/deal-review.mjs",
+    "review:private": "node scripts/start-private-review.mjs"
   },
   "dependencies": {
     "convex": "1.51.0"

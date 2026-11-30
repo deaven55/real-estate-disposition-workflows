@@ -16,7 +16,7 @@ Market data, closed sales, and buyer contacts are entered manually. The checklis
 From the review branch in the existing authenticated Codespace, run:
 
 ```sh
-WHOLESTACK_PRIVATE_CODESPACE=1 npm run deal-review
+npm run review:private
 ```
 
-Open the private port 4173 link from the Ports pane. For a fresh checkout, follow [deal review setup](deal-review.md) first. The dashboard requires a running Codespace and access to the configured Convex development deployment. The n8n workflow templates have a separate restore procedure in the same setup guide.
+The command prints the dashboard link. In the Ports pane, verify port 4173 is Private. For a fresh checkout, follow [deal review setup](deal-review.md) first. The dashboard requires a running Codespace and access to the configured Convex development deployment. The n8n workflow templates have a separate restore procedure in the same setup guide.

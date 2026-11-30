@@ -56,7 +56,11 @@ function page(deals, message) {
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
   <th>Property</th><th>Asking price</th><th>ARV</th><th>Score</th><th>Approval</th>
-  </tr></thead><tbody>${rows || '<tr><td colspan="5">No deals available.</td></tr>'}</tbody></table></div></main></html>`;
+  </tr></thead><tbody>${rows || '<tr><td colspan="5">No deals available.</td></tr>'}</tbody></table></div>
+  ${deals.some((deal) => deal.active) ? `<details><summary>Buyer message drafts for approved deals</summary>
+    ${deals.filter((deal) => deal.active).map((deal) => `<p><label><strong>${escape(deal.address)}</strong><br>
+      <textarea rows="3" readonly style="box-sizing:border-box;width:100%;font:inherit">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label></p>`).join("")}
+  </details>` : ""}</main></html>`;
 }
 
 const server = createServer(async (request, response) => {

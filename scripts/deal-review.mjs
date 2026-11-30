@@ -26,8 +26,8 @@ async function convex(name, args) {
 }
 
 function page(deals, message, nonce) {
-  const rows = deals.map((deal) => `<tr data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
-    <th scope="row">${escape(deal.address)}<br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
+  const rows = deals.map((deal) => `<tr data-property-type="${escape(deal.propertyType ?? "")}" data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
+    <th scope="row">${escape(deal.address)}<br><small>${escape(deal.propertyType ?? "")}</small><br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score ?? "Unscored")}</td>
     <td data-label="Approval">${deal.active ? "Approved" : `<form method="post" action="/approve">
       <input type="hidden" name="csrf" value="${csrf}">
@@ -105,6 +105,7 @@ function page(deals, message, nonce) {
   <div class="draft">
     <label>Find a property <input id="deal-search" type="search" placeholder="Street, city, or ZIP"></label>
     <label>Approval status <select id="deal-status"><option value="">All</option><option value="staged">Awaiting approval</option><option value="approved">Approved</option></select></label>
+    <label>Filter property type <select id="deal-kind"><option value="">All properties</option><option value="land">Land</option><option value="other">Homes and other properties</option></select></label>
     <label>Sort deals <select id="deal-sort"><option value="recent">Newest first</option><option value="score">Highest score</option><option value="asking">Lowest asking price</option></select></label>
     <button id="export-deals" type="button" disabled>Download filtered CSV</button>
     <p id="deal-count" role="status"></p>
@@ -119,6 +120,7 @@ function page(deals, message, nonce) {
   <script nonce="${nonce}">
     const search = document.querySelector("#deal-search");
     const approval = document.querySelector("#deal-status");
+    const kind = document.querySelector("#deal-kind");
     const dealRows = [...document.querySelectorAll("tr[data-approval]")];
     function filterDeals() {
       const terms = search.value.toLowerCase().trim().split(/\\s+/);
@@ -126,13 +128,15 @@ function page(deals, message, nonce) {
       for (const row of dealRows) {
         const address = row.querySelector("th").firstChild.textContent.toLowerCase();
         row.hidden = !terms.every((term) => address.includes(term)) ||
-          Boolean(approval.value && row.dataset.approval !== approval.value);
+          Boolean(approval.value && row.dataset.approval !== approval.value) ||
+          Boolean(kind.value && (row.dataset.propertyType.toLowerCase() === "land") !== (kind.value === "land"));
         if (!row.hidden) count++;
       }
       document.querySelector("#deal-count").textContent = count + " of " + dealRows.length + " deals";
     }
     search.addEventListener("input", filterDeals);
     approval.addEventListener("change", filterDeals);
+    kind.addEventListener("change", filterDeals);
     const sort = document.querySelector("#deal-sort");
     sort.addEventListener("change", () => {
       if (!dealRows.length) return;
@@ -251,8 +255,8 @@ const server = createServer(async (request, response) => {
         const safe = /^\s*[=+@-]/.test(text) ? "'" + text : text;
         return '"' + safe.replaceAll('"', '""') + '"';
       };
-      const csv = [["Property", "Asking price", "ARV", "Repair estimate", "Score", "Approval"],
-        ...rows.map((deal) => [deal.address, deal.askingPrice, deal.arv, deal.repairEstimate, deal.score,
+      const csv = [["Property", "Property type", "Asking price", "ARV", "Repair estimate", "Score", "Approval"],
+        ...rows.map((deal) => [deal.address, deal.propertyType, deal.askingPrice, deal.arv, deal.repairEstimate, deal.score,
           deal.active ? "approved" : "staged"])]
         .map((row) => row.map(quote).join(",")).join("\r\n");
       response.writeHead(200, {

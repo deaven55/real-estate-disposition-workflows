@@ -117,6 +117,7 @@ export const listReviewDeals = internalQuery({
       askingPrice: deal.asking_price,
       arv: deal.arv,
       repairEstimate: deal.repair_estimate,
+      propertyType: deal.property_type,
       score: deal.source_type === "dashboard-manual" && deal.deal_score === 0 ? null : deal.deal_score,
       active: deal.approvedAt !== undefined,
     }));

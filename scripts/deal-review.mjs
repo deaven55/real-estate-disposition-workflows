@@ -48,6 +48,7 @@ function page(deals, message) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <p><a href="shortcuts://run-shortcut?name=WholeStack%20Test%20SMS&amp;input=text&amp;text=WholeStack%20SMS%20delivery%20test.">Open iPhone SMS test</a></p>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
   <th>Property</th><th>Asking price</th><th>ARV</th><th>Score</th><th>Approval</th>

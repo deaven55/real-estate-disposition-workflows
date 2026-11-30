@@ -22,7 +22,7 @@ export const getDeal = internalQuery({
 
     return {
       _id: deal._id,
-      status: "staged",
+      status: deal.approvedAt === undefined ? "staged" : "active",
       address: deal.property_address,
       city: deal.city,
       state: deal.state,
@@ -91,5 +91,18 @@ export const createDistribution = internalMutation({
 
     const id = await ctx.db.insert("stagingDistributions", { ...args, dealId, buyerId });
     return { outcome: "stored" as const, id };
+  },
+});
+
+export const approveDeal = internalMutation({
+  args: { dealId: v.id("stagingDeals") },
+  handler: async (ctx, { dealId }) => {
+    const deal = await ctx.db.get(dealId);
+    if (!deal) throw new Error("Staged deal not found");
+    const approvedAt = deal.approvedAt ?? Date.now();
+    if (deal.approvedAt === undefined) {
+      await ctx.db.patch(dealId, { approvedAt });
+    }
+    return { dealId, status: "active", approvedAt };
   },
 });

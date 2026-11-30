@@ -1,0 +1,32 @@
+name: WholeStack county lead discovery
+on:
+  schedule:
+    - cron: '23 12 * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Check the source without writing to Convex
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: wholestack-catawba-leads
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WHOLESTACK_LEAD_CONVEX_URL: ${{ vars.WHOLESTACK_LEAD_CONVEX_URL }}
+      WHOLESTACK_LEAD_INGEST_TOKEN: ${{ secrets.WHOLESTACK_LEAD_INGEST_TOKEN }}
+      PREVIEW: ${{ inputs.preview }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Discover public notices
+        run: |
+          if [ "$PREVIEW" = true ]; then
+            python3 scripts/discover-catawba-leads.py --preview
+          else
+            python3 scripts/discover-catawba-leads.py
+          fi

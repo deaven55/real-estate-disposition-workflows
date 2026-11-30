@@ -116,6 +116,7 @@ export const listReviewDeals = internalQuery({
       address: deal.property_address,
       askingPrice: deal.asking_price,
       arv: deal.arv,
+      repairEstimate: deal.repair_estimate,
       score: deal.deal_score,
       active: deal.approvedAt !== undefined,
     }));

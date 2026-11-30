@@ -27,7 +27,7 @@ async function convex(name, args) {
 
 function page(deals, message, nonce) {
   const rows = deals.map((deal) => `<tr>
-    <th scope="row">${escape(deal.address)}<br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
+    <th scope="row">${escape(deal.address)}<br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score)}</td>
     <td data-label="Approval">${deal.active ? "Approved" : `<form method="post" action="/approve">
       <input type="hidden" name="csrf" value="${csrf}">
@@ -126,8 +126,10 @@ function page(deals, message, nonce) {
         sale.elements.namedItem("price").value = button.dataset.arv;
         sale.elements.namedItem("asking").value = button.dataset.price;
         const repairs = sale.elements.namedItem("repairs");
-        repairs.value = "";
-        document.querySelector("#sale-result").textContent = "Loaded this deal’s ARV and asking price. Enter the repair estimate to calculate.";
+        repairs.value = button.dataset.repairs;
+        document.querySelector("#sale-result").textContent = repairs.value === ""
+          ? "Loaded ARV and asking price. Enter the repair estimate to calculate."
+          : "Loaded ARV, asking price, and the saved repair estimate. Review the numbers before calculating.";
         sale.closest("details").open = true;
         repairs.focus();
       });

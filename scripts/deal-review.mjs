@@ -71,6 +71,7 @@ function page(deals, message, nonce) {
       <p><label>Estimated resale value ($) <input name="arv" required type="number" min="1" step="any"></label></p>
       <p><label>Estimated repairs ($) <input name="repair" required type="number" min="0" step="any"></label></p>
       <button type="submit">Stage deal</button>
+      <button id="screen-intake" type="button" disabled>Screen before saving</button>
       <p>Manual entries start unscored. An existing address keeps its saved record.</p>
     </form>
   </details>
@@ -178,6 +179,18 @@ function page(deals, message, nonce) {
       }
     });
     document.querySelector("#sale-submit").disabled = false;
+    const screenIntake = document.querySelector("#screen-intake");
+    screenIntake.disabled = false;
+    screenIntake.addEventListener("click", () => {
+      const intake = screenIntake.closest("form");
+      sale.reset();
+      for (const [target, source] of [["price", "arv"], ["asking", "ask"], ["repairs", "repair"]]) {
+        sale.elements.namedItem(target).value = intake.elements.namedItem(source).value;
+      }
+      sale.closest("details").open = true;
+      document.querySelector("#sale-result").textContent = "Loaded figures from your draft lead. Calculate or adjust them here.";
+      sale.elements.namedItem("price").focus();
+    });
     for (const button of document.querySelectorAll(".screen-deal")) {
       button.disabled = false;
       button.addEventListener("click", () => {

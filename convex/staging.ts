@@ -106,3 +106,18 @@ export const approveDeal = internalMutation({
     return { dealId, status: "active", approvedAt };
   },
 });
+
+export const listReviewDeals = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const deals = await ctx.db.query("stagingDeals").order("desc").take(100);
+    return deals.map((deal) => ({
+      id: deal._id,
+      address: deal.property_address,
+      askingPrice: deal.asking_price,
+      arv: deal.arv,
+      score: deal.deal_score,
+      active: deal.approvedAt !== undefined,
+    }));
+  },
+});

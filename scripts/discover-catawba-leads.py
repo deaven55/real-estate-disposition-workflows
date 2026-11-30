@@ -1,9 +1,11 @@
-"""Import upcoming official Catawba tax foreclosure notices into WholeStack."""
+"""Import official county notices into WholeStack through registered sources."""
 import argparse
 import json
 import os
 import re
-from datetime import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -74,16 +76,36 @@ def candidates(html, today):
     return list(records.values())
 
 
+@dataclass(frozen=True)
+class CountySource:
+    url: str
+    timezone: str
+    ingest_path: str
+    parse: Callable[[str, date], list[dict[str, str]]]
+
+
+SOURCES = {
+    "nc-catawba-tax-foreclosure": CountySource(
+        url=SOURCE,
+        timezone="America/New_York",
+        ingest_path="/lead-discovery/catawba",
+        parse=candidates,
+    ),
+}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--source", choices=SOURCES, default="nc-catawba-tax-foreclosure")
     args = parser.parse_args()
-    with urlopen(Request(SOURCE, headers={"User-Agent": "WholeStack public county notice reader"}), timeout=30) as response:
+    source = SOURCES[args.source]
+    with urlopen(Request(source.url, headers={"User-Agent": "WholeStack public county notice reader"}), timeout=30) as response:
         html = response.read(4_000_001)
     if len(html) > 4_000_000:
         raise ValueError("County source response exceeded size limit")
-    today = datetime.now(ZoneInfo("America/New_York")).date()
-    records = candidates(html.decode("utf-8-sig"), today)
+    today = datetime.now(ZoneInfo(source.timezone)).date()
+    records = source.parse(html.decode("utf-8-sig"), today)
     if args.preview:
         print(f"Source verified. {len(records)} current notice(s). Preview made no writes.")
         return
@@ -93,7 +115,7 @@ def main():
             or origin.path not in ("", "/") or origin.query or origin.fragment or len(token) < 32):
         raise ValueError("Configure a Convex HTTPS origin and dedicated ingest secret")
     request = Request(
-        f"https://{origin.netloc}/lead-discovery/catawba",
+        f"https://{origin.netloc}{source.ingest_path}",
         data=json.dumps({"records": records}).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
         method="POST",

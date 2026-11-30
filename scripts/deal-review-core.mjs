@@ -1,6 +1,6 @@
 export async function requestConvex(name, args, serviceUrl, token) {
     const routes = {"staging:listReviewDeals":"/dashboard/list", "staging:approveDeal":"/dashboard/approve",
-      "staging:createDeal":"/dashboard/intake"};
+      "staging:createDeal":"/dashboard/intake", "leadDiscovery:catawba":"/dashboard/discovered-leads"};
     if (!serviceUrl || !token || !routes[name]) throw new Error("Hosted review service is not configured");
     const endpoint = new URL(routes[name], serviceUrl);
     if (endpoint.protocol !== "https:" || !endpoint.hostname.endsWith(".convex.site")) {
@@ -19,7 +19,15 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
-function page(deals, message, nonce, csrf) {
+function page(deals, message, nonce, csrf, discovery) {
+  const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+  const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
+    .sort((a, b) => a.auctionDate.localeCompare(b.auctionDate));
+  const leadRows = notices.map(row => `<li><strong>${escape(row.address)}</strong><br>
+    Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}</li>`).join("");
+  const leadStatus = discovery
+    ? "Last checked " + new Date(discovery.checkedAt).toLocaleString("en-US", {timeZone:"America/New_York", timeZoneName:"short"})
+    : "Waiting for the first successful source check.";
   const rows = deals.map((deal) => `<tr data-property-type="${escape(deal.propertyType ?? "")}" data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
     <th scope="row">${escape(deal.address)}<br><small>${escape(deal.propertyType ?? "")}</small><br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score ?? "Unscored")}</td>
@@ -53,6 +61,12 @@ function page(deals, message, nonce, csrf) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <details><summary>Needs Review · Catawba tax foreclosure notices (${notices.length})</summary>
+    <p>${escape(leadStatus)}</p>
+    <p>Review the county notice and parcel before pursuing a property. Starting bids are auction figures.</p>
+    <p><a href="https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/">County source</a></p>
+    ${leadRows ? `<ul>${leadRows}</ul>` : "<p>No current notices in the queue.</p>"}
+  </details>
   <details><summary>Catawba County sale candidates</summary>
     <form id="comp-search" class="draft">
       <label>Comp ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric"></label>
@@ -457,7 +471,7 @@ export async function handleReview(request, response, {host, allowedHosts, allow
     if (request.method === "GET" && url.pathname === "/") {
       const deals = await convex("staging:listReviewDeals", {});
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, await convex("leadDiscovery:catawba", {}).catch(() => null)));
     }
     if (request.method === "POST" && ["/approve", "/intake"].includes(url.pathname)) {
       const origin = request.headers.origin;

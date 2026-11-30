@@ -92,6 +92,25 @@ function page(deals, message, nonce) {
           <p><label><input type="checkbox" data-land-check="terrain"> Floodplain, drainage, and terrain checked</label></p>
           <p><label><input type="checkbox" data-land-check="comps"> Comparable closed land sales reviewed</label></p>
         </details>
+        <details>
+          <summary>Land comparable sales</summary>
+          <p><label>Subject parcel acres <input name="subjectAcres" type="number" min="0" step="any" inputmode="decimal"></label></p>
+          <fieldset><legend>Closed sale 1</legend>
+            <label>Sale price ($) <input name="compPrice1" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label>Acres <input name="compAcres1" type="number" min="0" step="any" inputmode="decimal"></label>
+          </fieldset>
+          <fieldset><legend>Closed sale 2</legend>
+            <label>Sale price ($) <input name="compPrice2" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label>Acres <input name="compAcres2" type="number" min="0" step="any" inputmode="decimal"></label>
+          </fieldset>
+          <fieldset><legend>Closed sale 3</legend>
+            <label>Sale price ($) <input name="compPrice3" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label>Acres <input name="compAcres3" type="number" min="0" step="any" inputmode="decimal"></label>
+          </fieldset>
+          <p><button id="land-comp-estimate" type="button" disabled>Estimate from land comps</button></p>
+          <p id="land-comp-result" role="status"></p>
+          <small>Uses the median price per acre from the sales you enter. Compare zoning, access, utilities, and buildability before relying on the estimate.</small>
+        </details>
         <p><label>Survey and due diligence ($) <input name="survey" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <p><label>Utilities, access, and site work ($) <input name="site" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <small>Enter only costs you expect to pay. Keep costs already entered under repairs out of these fields. Blank fields count as zero.</small>
@@ -200,6 +219,43 @@ function page(deals, message, nonce) {
       }
     });
     document.querySelector("#sale-submit").disabled = false;
+    const landEstimate = document.querySelector("#land-comp-estimate");
+    const landResult = document.querySelector("#land-comp-result");
+    landEstimate.disabled = false;
+    landEstimate.addEventListener("click", () => {
+      const fields = new FormData(sale);
+      const subject = Number(fields.get("subjectAcres"));
+      const rates = [];
+      for (let i = 1; i <= 3; i++) {
+        const price = fields.get("compPrice" + i);
+        const acres = fields.get("compAcres" + i);
+        if (price === "" && acres === "") continue;
+        const rate = Number(price) / Number(acres);
+        if (!(Number(acres) > 0 && rate > 0 && Number.isFinite(rate))) {
+          landResult.textContent = "Enter a positive sale price and acreage for each comp you use.";
+          return;
+        }
+        rates.push(rate);
+      }
+      if (!rates.length || !(subject > 0 && Number.isFinite(subject))) {
+        landResult.textContent = "Enter the subject acreage and at least one closed sale.";
+        return;
+      }
+      rates.sort((a, b) => a - b);
+      const mid = Math.floor(rates.length / 2);
+      const median = rates.length % 2 ? rates[mid] : (rates[mid - 1] + rates[mid]) / 2;
+      const estimate = Math.round(median * subject);
+      if (!Number.isSafeInteger(estimate) || estimate < 1) {
+        landResult.textContent = "The estimate is outside the supported range.";
+        return;
+      }
+      const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", maximumFractionDigits:0});
+      sale.elements.namedItem("price").value = String(estimate);
+      document.querySelector("#sale-result").textContent = "";
+      landResult.textContent = "Loaded " + money.format(estimate) + " as the expected resale price, using " +
+        money.format(median) + " per acre across " + rates.length + " closed sale(s).";
+    });
+    sale.addEventListener("reset", () => { landResult.textContent = ""; });
     const landChecks = [...sale.querySelectorAll("[data-land-check]")];
     let landStorageKey = null;
     function loadLandChecks(key) {

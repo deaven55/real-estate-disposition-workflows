@@ -58,6 +58,17 @@ function page(deals, message, nonce) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <details><summary>Private sale proceeds calculator</summary>
+    <form id="sale-calc" class="draft" method="post" action="/local-calculator">
+      <p><label>Expected sale price ($) <input name="price" type="number" required min="1" step="any" inputmode="decimal"></label></p>
+      <p><label>Selling costs (%) <input name="rate" type="number" required min="0" max="100" step="any" value="7" inputmode="decimal"></label></p>
+      <p><label>Repairs you plan to pay for ($) <input name="repairs" type="number" required min="0" step="any" value="0" inputmode="decimal"></label></p>
+      <p><label>Mortgage payoff ($, optional) <input name="payoff" type="number" min="0" step="any" inputmode="decimal"></label></p>
+      <button id="sale-submit" type="submit" disabled>Calculate proceeds</button>
+      <p role="status" id="sale-result"></p>
+      <small>Figures are planning estimates. Calculations stay in this page.</small>
+    </form>
+  </details>
   <p>Edit and copy an approved deal’s draft, then paste it into <strong>WholeStack Test SMS</strong> on your iPhone. Enter one recipient yourself and review before sending.</p>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
@@ -68,6 +79,20 @@ function page(deals, message, nonce) {
       <textarea rows="3">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label><button type="button" data-copy-draft>Copy message</button> <span role="status"></span></article>`).join("")}
   </details>` : ""}</main>
   <script nonce="${nonce}">
+    const sale = document.querySelector("#sale-calc");
+    sale.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const fields = new FormData(sale);
+      const price = Number(fields.get("price"));
+      const cost = price * Number(fields.get("rate")) / 100;
+      const beforePayoff = price - cost - Number(fields.get("repairs"));
+      const money = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"});
+      const after = fields.get("payoff") === "" ? "" :
+        " After payoff: " + money.format(beforePayoff - Number(fields.get("payoff"))) + ".";
+      document.querySelector("#sale-result").textContent =
+        "Selling costs: " + money.format(cost) + ". Before payoff: " + money.format(beforePayoff) + "." + after;
+    });
+    document.querySelector("#sale-submit").disabled = false;
     for (const button of document.querySelectorAll("[data-copy-draft]")) {
       button.addEventListener("click", async () => {
         const draft = button.closest(".draft");

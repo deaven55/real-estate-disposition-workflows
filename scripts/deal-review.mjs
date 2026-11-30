@@ -64,6 +64,13 @@ function page(deals, message, nonce) {
       <p><label>Selling costs (%) <input name="rate" type="number" required min="0" max="100" step="any" value="7" inputmode="decimal"></label></p>
       <p><label>Repairs you plan to pay for ($) <input name="repairs" type="number" required min="0" step="any" value="0" inputmode="decimal"></label></p>
       <p><label>Mortgage payoff ($, optional) <input name="payoff" type="number" min="0" step="any" inputmode="decimal"></label></p>
+      <fieldset>
+        <legend>Investor offer limit (optional)</legend>
+        <p><label>Buyer’s target profit ($) <input name="profit" type="number" min="0" step="any" inputmode="decimal"></label></p>
+        <p><label>Buyer’s acquisition, holding, and financing costs ($) <input name="buyerCosts" type="number" min="0" step="any" inputmode="decimal"></label></p>
+        <p><label>Target assignment fee ($) <input name="assignment" type="number" min="0" step="any" inputmode="decimal"></label></p>
+        <small>For this calculation, use the expected resale price and expected resale costs above. Blank costs and fee are treated as zero.</small>
+      </fieldset>
       <button id="sale-submit" type="submit" disabled>Calculate proceeds</button>
       <p role="status" id="sale-result"></p>
       <small>Figures are planning estimates. Calculations stay in this page.</small>
@@ -91,6 +98,14 @@ function page(deals, message, nonce) {
         " After payoff: " + money.format(beforePayoff - Number(fields.get("payoff"))) + ".";
       document.querySelector("#sale-result").textContent =
         "Selling costs: " + money.format(cost) + ". Before payoff: " + money.format(beforePayoff) + "." + after;
+      if (fields.get("profit") !== "") {
+        const buyerLimit = beforePayoff - Number(fields.get("profit")) - Number(fields.get("buyerCosts"));
+        const contractLimit = buyerLimit - Number(fields.get("assignment"));
+        document.querySelector("#sale-result").textContent += contractLimit < 0
+          ? " No nonnegative seller contract price meets these inputs."
+          : " Maximum buyer price: " + money.format(buyerLimit) +
+            ". Maximum seller contract price: " + money.format(contractLimit) + ".";
+      }
     });
     document.querySelector("#sale-submit").disabled = false;
     for (const button of document.querySelectorAll("[data-copy-draft]")) {

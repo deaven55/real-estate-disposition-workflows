@@ -20,6 +20,25 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
 async function convex(name, args) {
+  const serviceUrl = process.env.WHOLESTACK_REVIEW_CONVEX_URL;
+  const token = process.env.WHOLESTACK_REVIEW_TOKEN;
+  if (serviceUrl || token) {
+    const routes = {"staging:listReviewDeals":"/dashboard/list", "staging:approveDeal":"/dashboard/approve",
+      "staging:createDeal":"/dashboard/intake"};
+    if (!serviceUrl || !token || !routes[name]) throw new Error("Hosted review service is not configured");
+    const endpoint = new URL(routes[name], serviceUrl);
+    if (endpoint.protocol !== "https:" || !endpoint.hostname.endsWith(".convex.site")) {
+      throw new Error("Invalid Convex review service URL");
+    }
+    const response = await fetch(endpoint, {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+      headers: {"Authorization":"Bearer " + token, "Content-Type":"application/json"},
+      body: JSON.stringify(args),
+    });
+    if (!response.ok) throw new Error("Convex review request failed");
+    return (await response.json()).data;
+  }
+
   const { stdout } = await run("node_modules/.bin/convex", ["run", name, JSON.stringify(args)], {
     timeout: 15000, maxBuffer: 1024 * 1024,
   });

@@ -71,4 +71,38 @@ http.route({
     }
   }),
 });
+const dashboardAction = httpAction(async (ctx, request) => {
+  const secret = process.env.WHOLESTACK_REVIEW_TOKEN;
+  if (!secret || secret.length < 32) return json({error:"Dashboard service unavailable"}, 503);
+  const provided = request.headers.get("Authorization") || "";
+  const expected = "Bearer " + secret;
+  if (provided.length !== expected.length) return json({error:"Unauthorized"}, 401);
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) {
+    difference |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  if (difference !== 0) return json({error:"Unauthorized"}, 401);
+  const path = new URL(request.url).pathname;
+  if (path === "/dashboard/list") {
+    return json({data:await ctx.runQuery(internal.staging.listReviewDeals, {})});
+  }
+  try {
+    const body = await request.json();
+    if (path === "/dashboard/approve") {
+      return json({data:await ctx.runMutation(internal.staging.approveDeal, {dealId:body.dealId})});
+    }
+    if (path === "/dashboard/intake") {
+      return json({data:await ctx.runMutation(internal.staging.createDeal, {
+        ...body, source_type:"dashboard-manual", deal_score:0,
+      })});
+    }
+    return json({error:"Unknown operation"}, 404);
+  } catch {
+    return json({error:"Could not complete dashboard operation"}, 400);
+  }
+});
+for (const path of ["/dashboard/list", "/dashboard/approve", "/dashboard/intake"]) {
+  http.route({path, method:"POST", handler:dashboardAction});
+}
+
 export default http;

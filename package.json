@@ -1,0 +1,10 @@
+{
+  "name": "wholestack-deal-review",
+  "private": true,
+  "scripts": {
+    "deal-review": "node scripts/deal-review.mjs"
+  },
+  "dependencies": {
+    "convex": "1.51.0"
+  }
+}

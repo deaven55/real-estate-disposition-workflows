@@ -84,13 +84,13 @@ function page(deals, message, nonce) {
         <legend>Vacant land costs (optional)</legend>
         <details>
           <summary>Land due-diligence checklist</summary>
-          <p>Use this checklist to review the parcel. Checks are temporary and clear when you reload or screen another deal.</p>
-          <p><label><input type="checkbox"> Parcel ID, acreage, and boundaries checked</label></p>
-          <p><label><input type="checkbox"> Zoning and intended use checked</label></p>
-          <p><label><input type="checkbox"> Legal access, frontage, and easements checked</label></p>
-          <p><label><input type="checkbox"> Utilities and well or septic feasibility checked</label></p>
-          <p><label><input type="checkbox"> Floodplain, drainage, and terrain checked</label></p>
-          <p><label><input type="checkbox"> Comparable closed land sales reviewed</label></p>
+          <p>Checklist progress for saved parcels is stored on this browser. Checks for unsaved leads are temporary.</p>
+          <p><label><input type="checkbox" data-land-check="parcel"> Parcel ID, acreage, and boundaries checked</label></p>
+          <p><label><input type="checkbox" data-land-check="zoning"> Zoning and intended use checked</label></p>
+          <p><label><input type="checkbox" data-land-check="access"> Legal access, frontage, and easements checked</label></p>
+          <p><label><input type="checkbox" data-land-check="utilities"> Utilities and well or septic feasibility checked</label></p>
+          <p><label><input type="checkbox" data-land-check="terrain"> Floodplain, drainage, and terrain checked</label></p>
+          <p><label><input type="checkbox" data-land-check="comps"> Comparable closed land sales reviewed</label></p>
         </details>
         <p><label>Survey and due diligence ($) <input name="survey" type="number" min="0" step="any" inputmode="decimal"></label></p>
         <p><label>Utilities, access, and site work ($) <input name="site" type="number" min="0" step="any" inputmode="decimal"></label></p>
@@ -200,11 +200,31 @@ function page(deals, message, nonce) {
       }
     });
     document.querySelector("#sale-submit").disabled = false;
+    const landChecks = [...sale.querySelectorAll("[data-land-check]")];
+    let landStorageKey = null;
+    function loadLandChecks(key) {
+      landStorageKey = key;
+      if (!key) return;
+      try {
+        const checked = JSON.parse(localStorage.getItem(key) || "[]");
+        for (const box of landChecks) box.checked = checked.includes(box.dataset.landCheck);
+      } catch {}
+    }
+    for (const box of landChecks) {
+      box.addEventListener("change", () => {
+        if (!landStorageKey) return;
+        try {
+          localStorage.setItem(landStorageKey, JSON.stringify(landChecks.filter((item) => item.checked)
+            .map((item) => item.dataset.landCheck)));
+        } catch {}
+      });
+    }
     const screenIntake = document.querySelector("#screen-intake");
     screenIntake.disabled = false;
     screenIntake.addEventListener("click", () => {
       const intake = screenIntake.closest("form");
       sale.reset();
+      loadLandChecks(null);
       for (const [target, source] of [["price", "arv"], ["asking", "ask"], ["repairs", "repair"]]) {
         sale.elements.namedItem(target).value = intake.elements.namedItem(source).value;
       }
@@ -216,6 +236,9 @@ function page(deals, message, nonce) {
       button.disabled = false;
       button.addEventListener("click", () => {
         sale.reset();
+        const row = button.closest("tr");
+        loadLandChecks(row.dataset.propertyType.toLowerCase() === "land"
+          ? "wholestack-land-review:" + row.dataset.dealId : null);
         sale.elements.namedItem("price").value = button.dataset.arv;
         sale.elements.namedItem("asking").value = button.dataset.price;
         const repairs = sale.elements.namedItem("repairs");

@@ -59,6 +59,21 @@ function page(deals, message, nonce) {
   </style>
   <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
   <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <details><summary>Add a deal</summary>
+    <form class="draft" method="post" action="/intake">
+      <input type="hidden" name="csrf" value="${csrf}">
+      <p><label>Street address <input name="street" required maxlength="200"></label></p>
+      <p><label>City <input name="city" required maxlength="80"></label></p>
+      <p><label>State <input name="state" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" value="NC"></label></p>
+      <p><label>ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric"></label></p>
+      <p><label>Property type <select name="kind"><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label></p>
+      <p><label>Seller asking price ($) <input name="ask" required type="number" min="1" step="any"></label></p>
+      <p><label>Estimated resale value ($) <input name="arv" required type="number" min="1" step="any"></label></p>
+      <p><label>Estimated repairs ($) <input name="repair" required type="number" min="0" step="any"></label></p>
+      <button type="submit">Stage deal</button>
+      <p>Manual entries start unscored. An existing address keeps its saved record.</p>
+    </form>
+  </details>
   <details><summary>Private sale proceeds calculator</summary>
     <form id="sale-calc" class="draft" method="post" action="/local-calculator">
       <p><label>Expected sale price ($) <input name="price" type="number" required min="1" step="any" inputmode="decimal"></label></p>
@@ -226,9 +241,9 @@ const server = createServer(async (request, response) => {
     if (request.method === "GET" && url.pathname === "/") {
       const deals = await convex("staging:listReviewDeals", {});
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : "", nonce));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce));
     }
-    if (request.method === "POST" && url.pathname === "/approve") {
+    if (request.method === "POST" && ["/approve", "/intake"].includes(url.pathname)) {
       const origin = request.headers.origin;
       const sameOriginNavigation = request.headers["sec-fetch-site"] === "same-origin";
       if (request.headers["sec-fetch-site"] === "cross-site" ||
@@ -245,6 +260,35 @@ const server = createServer(async (request, response) => {
       }
       const form = new URLSearchParams(body);
       if (form.get("csrf") !== csrf) return response.writeHead(403).end("Approval form expired. Reload the queue and retry.");
+      if (url.pathname === "/intake") {
+        const field = (name) => (form.get(name) || "").trim();
+        const street = field("street");
+        const city = field("city");
+        const state = field("state").toUpperCase();
+        const zip = field("zip");
+        const kind = field("kind");
+        const ask = Number(field("ask"));
+        const arv = Number(field("arv"));
+        const repair = Number(field("repair"));
+        if (!street || street.length > 200 || !city || city.length > 80 ||
+            !/^[A-Z]{2}$/.test(state) || !/^[0-9]{5}$/.test(zip) ||
+            !["SFR", "Duplex", "Multi", "Land"].includes(kind) || !field("repair") ||
+            ![ask, arv, repair].every(Number.isFinite) || ask <= 0 || arv <= ask || repair < 0) {
+          return response.writeHead(400, {"Content-Type":"text/plain; charset=utf-8"})
+            .end("Check the address and dollar amounts. Estimated resale value must exceed asking price.");
+        }
+        const normalized = street.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+        if (!normalized) return response.writeHead(400).end("Invalid street address");
+        await convex("staging:createDeal", {
+          property_address: street + ", " + city + ", " + state + " " + zip,
+          address_normalized: normalized, city, state, zip, property_type: kind,
+          beds: 0, baths: 0, sqft: 0, asking_price: ask, arv, repair_estimate: repair,
+          repair_scope: "Unspecified", margin: (1 - (ask + repair) / arv) * 100,
+          deal_score: 0, best_strategy: "Unspecified", comp_confidence: "Unverified",
+          source_type: "dashboard-manual", photos: [],
+        });
+        return response.writeHead(303, {Location:"/?staged=1"}).end();
+      }
       const dealId = form.get("dealId");
       if (!dealId || !/^[a-z0-9]{20,64}$/.test(dealId)) return response.writeHead(400).end("Invalid deal ID");
       await convex("staging:approveDeal", { dealId });

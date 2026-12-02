@@ -359,13 +359,21 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
   <details><summary>Gaston and Catawba shortlist</summary>
     <p>Public acquisition pages. Confirm the buy box, funding, and permission to send deals before adding a prospect to the matching roster.</p>
     <ul class="buyer-directory">
-      <li><a href="https://capecoastinvestments.com/wholesalers">Cape Coast Investments</a><span>House buyer · Charlotte metro</span><p>Publishes a house and small multifamily buy box and invites wholesale assignments. Confirm Gaston 28054 coverage and auction interest.</p></li>
-      <li><a href="https://monthavencapital.com/">Monthaven Home Buyers</a><span>House buyer · Gaston and Catawba</span><p>Advertises direct house purchases in both counties. Confirm assignment and auction policies.</p></li>
-      <li><a href="https://www.jandbhomebuyers.net/faq/">J&B Homebuyers</a><span>House buyer · Gaston County</span><p>Advertises direct house purchases and lists Gastonia. Confirm acquisition criteria and assignment policy.</p></li>
+      <li><a href="https://capecoastinvestments.com/">Cape Coast Investments</a><span>House prospect · Charlotte metro</span><p>Its homepage advertises direct purchases. The previous wholesaler page is unavailable. Confirm ZIP coverage and whether it reviews auction opportunities.</p></li>
+      <li><a href="https://monthavencapital.com/service-areas/">Monthaven Home Buyers</a><span>House prospect · Ranlo 28054 listed</span><p>Explicitly lists Ranlo and ZIP 28054. Auction interest and deal-specific funds are unconfirmed.</p></li>
+      <li><a href="https://www.jandbhomebuyers.net/faq/">J&B Homebuyers</a><span>House buyer · Gaston County</span><p>Lists Gastonia for direct house purchases. Confirm Ranlo coverage, auction interest, and deal-specific funds.</p></li>
       <li><a href="https://formahomebuilder.com/we-buy-land/">Forma Home Builders</a><span>Land buyer · Gaston County</span><p>Solicits buildable residential land from owners, investors, and agents.</p></li>
       <li><a href="https://buy-sell.land/counties/catawba">Buy Sell Land NC LLC</a><span>Land buyer · Catawba County</span><p>Advertises purchases of vacant lots, rural acreage, and infill parcels.</p></li>
       <li><a href="https://www.charlottewholesaleproperties.com/contact-us/">Charlotte Wholesale Properties</a><span>Distribution partner · Charlotte area</span><p>Invites deal partnerships. Confirm coverage, fees, and role for each deal.</p></li>
     </ul>
+  </details>
+  <details><summary>Buyer qualification draft</summary>
+    <article class="draft">
+      <label>Editable inquiry
+        <textarea rows="6">Hi, this is Robert. I’m building a local buyer list for Gaston County. Do you buy small single-family homes in Ranlo or Gastonia, ZIP 28054? Do you bid at county tax foreclosure auctions yourself? If so, what’s your current purchase range and rehab tolerance, and can you provide current proof of funds through a closing attorney? May I send you county notices that fit?</textarea>
+      </label>
+      <button type="button" data-copy-draft>Copy message</button> <span role="status"></span>
+    </article>
   </details>
   <details><summary>Find more buyers</summary>
     <ul class="buyer-directory">

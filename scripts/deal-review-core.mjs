@@ -165,6 +165,18 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
   };
   const catawbaInbox = countyInbox(catawba, "Catawba", "lead-inbox", "https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/");
   const gastonInbox = countyInbox(gaston, "Gaston", "gaston-inbox", "https://www.gastongov.com/669/Tax-Foreclosure-Sales");
+  const automationStatus = (discovery) => {
+    if (!Number.isFinite(discovery?.checkedAt) || !Array.isArray(discovery.records)) {
+      return "Last successful check unavailable";
+    }
+    const checkedAt = new Date(discovery.checkedAt);
+    const notices = discovery.records.filter(row => row.auctionDate >= today).length;
+    const overdue = Date.now() - discovery.checkedAt > 30 * 60 * 60 * 1000;
+    const easternTime = checkedAt.toLocaleString("en-US", {timeZone:"America/New_York", timeZoneName:"short"});
+    return notices + (notices === 1 ? " upcoming notice · " : " upcoming notices · ") + easternTime +
+      (overdue ? " · Daily check overdue" : "");
+  };
+
   const rows = deals.map((deal) => `<tr data-property-type="${escape(deal.propertyType ?? "")}" data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
     <th scope="row">${escape(deal.address)}<br><small>${escape(deal.propertyType ?? "")}</small><br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score ?? "Unscored")}</td>
@@ -204,6 +216,9 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
     main>header strong{font-size:.85rem;color:#ddd0fa}h1{line-height:1.12;margin:.25rem 0 0}
     h2{font-size:1.2rem;line-height:1.25;margin:1.6rem 0 .65rem}
     .dashboard-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.85rem 0 1rem}
+    .automation-sources{display:grid;gap:.65rem;margin:.75rem 0}
+    .automation-sources div{background:#f5f1fb;border-radius:.5rem;padding:.7rem .8rem}
+    .automation-sources dt{font-weight:700}.automation-sources dd{margin:.2rem 0 0}
     .dashboard-nav a{display:inline-flex;align-items:center;min-height:44px;padding:.25rem .75rem;border-radius:.55rem;color:var(--purple);background:#eee8f8;font-weight:650;text-decoration:none}
     main>details{background:var(--surface);border:1px solid var(--line);border-radius:.85rem;margin:.55rem 0;padding:0 1rem;overflow-wrap:anywhere}
     main>details>summary{display:flex;align-items:center;justify-content:space-between;gap:.75rem;cursor:pointer;list-style:none;min-height:3.1rem;padding:.65rem 0;font-weight:700}
@@ -262,7 +277,17 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
     .buyer-directory span,.buyer-directory p{display:block;margin:.2rem 0;color:var(--muted);font-size:.875rem}
   </style>
   <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
-  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
+  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#automation">Automation</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
+
+  <details id="automation" open>
+    <summary>Automation</summary>
+    <p>County discovery checks for upcoming tax-foreclosure notices and saves them for review.</p>
+    <dl class="automation-sources">
+      <div><dt>Catawba</dt><dd>${escape(automationStatus(catawba))}</dd></div>
+      <div><dt>Gaston</dt><dd>${escape(automationStatus(gaston))}</dd></div>
+    </dl>
+    <p><a href="https://github.com/deaven55/real-estate-disposition-workflows/actions/workflows/wholestack-county-leads.yml">View run history or run a preview in GitHub</a></p>
+  </details>
   ${catawbaInbox}
   ${gastonInbox}
   <h2 id="property-tools">Property tools</h2>

@@ -1,6 +1,6 @@
 export async function requestConvex(name, args, serviceUrl, token) {
     const routes = {"staging:listReviewDeals":"/dashboard/list", "staging:approveDeal":"/dashboard/approve",
-      "staging:createDeal":"/dashboard/intake"};
+      "staging:createDeal":"/dashboard/intake", "leadDiscovery:catawba":"/dashboard/discovered-leads"};
     if (!serviceUrl || !token || !routes[name]) throw new Error("Hosted review service is not configured");
     const endpoint = new URL(routes[name], serviceUrl);
     if (endpoint.protocol !== "https:" || !endpoint.hostname.endsWith(".convex.site")) {
@@ -19,7 +19,16 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
-function page(deals, message, nonce, csrf) {
+function page(deals, message, nonce, csrf, discovery) {
+  const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+  const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
+    .sort((a, b) => a.auctionDate.localeCompare(b.auctionDate));
+  const leadRows = notices.map(row => `<li><strong>${escape(row.address)}</strong><br>
+    Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}</li>`).join("");
+  const staleDiscovery = discovery && Date.now() - discovery.checkedAt > 30 * 60 * 60 * 1000;
+  const leadStatus = discovery
+    ? "Last checked " + new Date(discovery.checkedAt).toLocaleString("en-US", {timeZone:"America/New_York", timeZoneName:"short"})
+    : "The last successful source check is unavailable.";
   const rows = deals.map((deal) => `<tr data-property-type="${escape(deal.propertyType ?? "")}" data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
     <th scope="row">${escape(deal.address)}<br><small>${escape(deal.propertyType ?? "")}</small><br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score ?? "Unscored")}</td>
@@ -28,7 +37,7 @@ function page(deals, message, nonce, csrf) {
       <button name="dealId" value="${escape(deal.id)}" aria-label="Approve ${escape(deal.address)}">Approve</button>
     </form>`}</td></tr>`).join("");
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Staged Deals | WholeStack</title>
+  <title>DRAVEN Real Estate | WholeStack</title>
   <style>
     body{margin:0;background:#f4f5f9;color:#1f2437;font:16px system-ui,sans-serif}
     main{max-width:68rem;margin:auto;padding:clamp(1rem,5vw,4rem)}
@@ -50,15 +59,71 @@ function page(deals, message, nonce, csrf) {
       td[data-label]{display:flex;align-items:center;justify-content:space-between;gap:1rem}
       td[data-label]::before{content:attr(data-label);font-weight:600}
     }
+
+    :root{color-scheme:light;--ink:#211d33;--muted:#625c73;--line:#e4dff0;--purple:#51338d;--surface:#fff}
+    *{box-sizing:border-box}
+    body{background:#f6f4fa;color:var(--ink);line-height:1.5}
+    main{max-width:70rem;padding:clamp(1rem,4vw,2.75rem)}
+    main>header{padding:1.25rem 1.35rem;background:#251944;color:#fff;border-radius:1rem}
+    main>header strong{font-size:.85rem;color:#ddd0fa}h1{line-height:1.12;margin:.25rem 0 0}
+    h2{font-size:1.2rem;line-height:1.25;margin:1.6rem 0 .65rem}
+    .dashboard-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.85rem 0 1rem}
+    .dashboard-nav a{display:inline-flex;align-items:center;min-height:44px;padding:.25rem .75rem;border-radius:.55rem;color:var(--purple);background:#eee8f8;font-weight:650;text-decoration:none}
+    main>details{background:var(--surface);border:1px solid var(--line);border-radius:.85rem;margin:.55rem 0;padding:0 1rem;overflow-wrap:anywhere}
+    main>details>summary{display:flex;align-items:center;justify-content:space-between;gap:.75rem;cursor:pointer;list-style:none;min-height:3.1rem;padding:.65rem 0;font-weight:700}
+    main>details>summary::-webkit-details-marker{display:none}
+    main>details>summary::after{content:'+';display:grid;place-items:center;flex:0 0 1.75rem;height:1.75rem;border-radius:50%;background:#f1eafa;color:var(--purple);font-size:1.25rem;line-height:1}
+    main>details[open]>summary::after{content:'−'}
+    main>details[open]{padding-bottom:.8rem}main>details>p{margin:.55rem 0;color:var(--muted)}
+    #lead-inbox{border-color:#d4c3ed;background:#fcf9ff}#lead-inbox>summary{color:#3e246e}
+    .tool-note{margin:.35rem 0;color:var(--muted);font-size:.9rem}
+    .deal-filters,#comp-search,#parcel-form{display:grid;gap:.75rem;align-items:end}
+    .deal-filters{grid-template-columns:repeat(2,minmax(0,1fr));margin:.65rem 0 1rem}
+    .deal-filters label,#comp-search label,#parcel-form label{display:grid;gap:.25rem;min-width:0;font-size:.875rem;font-weight:650}
+    .deal-filters label:first-child{grid-column:1/-1}
+    input:not([type=checkbox]):not([type=hidden]),select,textarea{max-width:100%;min-width:0;border:1px solid #cdc5df;background:#fff;color:var(--ink);border-radius:.5rem;font:inherit;font-size:1rem;padding:.55rem .65rem}
+    .deal-filters input,.deal-filters select,#comp-search input,#comp-search select,#parcel-form input{width:100%;min-height:44px}
+    button{min-height:44px;font-weight:650}button:disabled{opacity:.65;cursor:default}
+    .deal-filter-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;grid-column:1/-1}
+    .deal-filter-footer p{margin:0;color:var(--muted);font-size:.9rem}
+    #export-deals{background:#f1eafa;color:var(--purple);font-size:.875rem}
+    #comp-search,#parcel-form{border:0;padding:0;margin:.4rem 0;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+    #parcel-form{grid-template-columns:minmax(0,1fr) auto}
+    #comp-search>p,#comp-search-list,#parcel-form>p,#parcel-form>small{grid-column:1/-1;margin:0}
+    #comp-search-result:empty,#comp-search-list:empty,#parcel-result:empty{display:none}
+    #comp-search-result{font-weight:700}#comp-search-list{padding:0;list-style:none;display:grid;gap:.45rem}
+    #comp-search-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .55rem;padding:.7rem .75rem;border:1px solid var(--line);border-radius:.55rem;background:#faf8fd}
+    .sale-address{overflow-wrap:anywhere}.sale-price{font-weight:700;white-space:nowrap}.sale-meta{grid-column:1/-1;font-size:.875rem;color:var(--muted)}
+    .table th,.table td{vertical-align:middle}.screen-deal{margin-top:.4rem}
+    @media(max-width:600px){
+      main>header{padding:1rem 1.1rem} h1{font-size:1.85rem}h2{margin-top:1.2rem}
+      #comp-search,#parcel-form{grid-template-columns:minmax(0,1fr)}
+      #comp-search button,#parcel-form button{justify-self:stretch}
+      .table{background:transparent;border:0;overflow:visible}
+      .table tbody{display:grid;gap:.65rem}.table tr{background:white;border:1px solid var(--line);border-radius:.8rem;padding:.75rem .85rem;overflow-wrap:anywhere}
+      .table td,.table th{padding:.35rem 0}.table th{padding-bottom:.55rem;border-bottom:1px solid var(--line)}
+    }
+    #parcel-imagery{grid-column:1/-1;display:grid;gap:.75rem}
+    #parcel-imagery:empty{display:none}
+    #parcel-imagery figure{margin:0;max-width:40rem}
+    #parcel-imagery img{display:block;width:100%;height:auto;aspect-ratio:4/3;border:1px solid var(--line);border-radius:.65rem;background:#eee8f8}
+    #parcel-imagery figcaption{margin-top:.4rem;color:var(--muted);font-size:.875rem}
   </style>
-  <main><header><strong>WholeStack</strong><h1>Staged Deals</h1></header>
-  <p>Review the 100 most recent deals. Approval makes a deal eligible for distribution.</p>
+  <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
+  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#property-tools">Property tools</a><a href="#staged-deals">Staged deals</a></nav>
+  <details id="lead-inbox" open><summary>Needs Review · Catawba tax foreclosure notices (${notices.length})</summary>
+    <p role="status">${escape(leadStatus)}${staleDiscovery ? " · The daily check is overdue." : ""}</p>
+    <p>Review the county notice and parcel before pursuing a property. Starting bids are auction figures.</p>
+    <p><a href="https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/">County source</a></p>
+    ${leadRows ? `<ul>${leadRows}</ul>` : discovery ? "<p>No upcoming notices in the last successful check.</p>" : ""}
+  </details>
+  <h2 id="property-tools">Property tools</h2>
   <details><summary>Catawba County sale candidates</summary>
     <form id="comp-search" class="draft">
       <label>Comp ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric"></label>
       <label>County building value <select name="kind"><option value="land">No building value</option><option value="improved">Has building value</option></select></label>
       <button type="submit" disabled>Find county sales</button>
-      <p>Recent transfers marked valid by the county. Check location, condition, and use before treating a sale as a comp.</p>
+      <p class="tool-note">County-validated sales. Check location, condition, and use before relying on a comp.</p>
       <p role="status" id="comp-search-result"></p>
       <ul id="comp-search-list"></ul>
     </form>
@@ -68,6 +133,7 @@ function page(deals, message, nonce, csrf) {
       <label>County parcel ID <input name="parcel" required pattern="[0-9]{6,20}" inputmode="numeric"></label>
       <button type="submit" disabled>Look up parcel</button>
       <p role="status" id="parcel-result"></p>
+      <div id="parcel-imagery"></div>
       <small>Uses NC OneMap county records. Assessed value and last transfer date are research inputs.</small>
     </form>
   </details>
@@ -141,20 +207,21 @@ function page(deals, message, nonce, csrf) {
       <small>Figures are planning estimates. Calculations stay in this page.</small>
     </form>
   </details>
-  <p>Edit and copy an approved deal’s draft, then paste it into <strong>WholeStack Test SMS</strong> on your iPhone. Enter one recipient yourself and review before sending.</p>
+  <h2 id="staged-deals">Staged deals</h2>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}
-  <div class="draft">
-    <label>Find a property <input id="deal-search" type="search" placeholder="Street, city, or ZIP"></label>
+  <div class="draft deal-filters">
+    <label>Search staged deals <input id="deal-search" type="search" placeholder="Street, city, or ZIP"></label>
     <label>Approval status <select id="deal-status"><option value="">All</option><option value="staged">Awaiting approval</option><option value="approved">Approved</option></select></label>
     <label>Filter property type <select id="deal-kind"><option value="">All properties</option><option value="land">Land</option><option value="other">Homes and other properties</option></select></label>
     <label>Sort deals <select id="deal-sort"><option value="recent">Newest first</option><option value="score">Highest score</option><option value="asking">Lowest asking price</option></select></label>
-    <button id="export-deals" type="button" disabled>Download filtered CSV</button>
-    <p id="deal-count" role="status"></p>
+    <div class="deal-filter-footer"><p id="deal-count" role="status"></p>
+    <button id="export-deals" type="button" disabled>Export CSV</button></div>
   </div>
   <div class="table" tabindex="0" aria-label="Deal review table"><table><thead><tr>
   <th>Property</th><th>Asking price</th><th>ARV</th><th>Score</th><th>Approval</th>
   </tr></thead><tbody>${rows || '<tr><td colspan="5">No deals available.</td></tr>'}</tbody></table></div>
   ${deals.some((deal) => deal.active) ? `<details><summary>Buyer message drafts for approved deals</summary>
+    <p>Copy a draft into <strong>WholeStack Test SMS</strong> on your iPhone and review the recipient and message before sending.</p>
     ${deals.filter((deal) => deal.active).map((deal) => `<article class="draft"><label><strong>${escape(deal.address)}</strong><br>
       <textarea rows="3">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label><button type="button" data-copy-draft>Copy message</button> <span role="status"></span></article>`).join("")}
   </details>` : ""}</main>
@@ -216,8 +283,16 @@ function page(deals, message, nonce, csrf) {
         const dollars = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0});
         for (const row of rows) {
           const item = document.createElement("li");
-          item.textContent = (row.address && row.address !== "NULL" ? row.address : "Parcel " + row.parcel) +
-            " · " + row.sold + " · " + dollars.format(row.price) + " · " + row.acres + " acres";
+          const address = document.createElement("strong");
+          address.className = "sale-address";
+          address.textContent = row.address && row.address !== "NULL" ? row.address : "Parcel " + row.parcel;
+          const price = document.createElement("span");
+          price.className = "sale-price";
+          price.textContent = dollars.format(row.price);
+          const details = document.createElement("span");
+          details.className = "sale-meta";
+          details.textContent = row.sold + " · " + row.acres + " acres";
+          item.append(address, price, details);
           compList.append(item);
         }
       } catch (error) {
@@ -229,10 +304,12 @@ function page(deals, message, nonce, csrf) {
     const parcelForm = document.querySelector("#parcel-form");
     const parcelButton = parcelForm.querySelector("button");
     const parcelResult = document.querySelector("#parcel-result");
+    const parcelImagery = document.querySelector("#parcel-imagery");
     parcelButton.disabled = false;
     parcelForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       parcelButton.disabled = true;
+      parcelImagery.replaceChildren();
       parcelResult.textContent = "Looking up the parcel…";
       try {
         const id = new FormData(parcelForm).get("parcel");
@@ -245,6 +322,22 @@ function page(deals, message, nonce, csrf) {
           p.parval > 0 ? "Reported parcel value: " + new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(p.parval) : "",
           p.saledate ? "Last recorded transfer: " + new Date(p.saledate).toISOString().slice(0,10) : "",
         ].filter(Boolean).join(" · ")).join(" | ") : "No parcel matched that ID.";
+        for (const parcel of data.filter(record => record.aerialImageUrl)) {
+          const figure = document.createElement("figure");
+          const image = document.createElement("img");
+          image.alt = "Aerial view near " + (parcel.siteadd || "parcel " + parcel.parno);
+          image.loading = "lazy";
+          image.referrerPolicy = "no-referrer";
+          image.src = parcel.aerialImageUrl;
+          const caption = document.createElement("figcaption");
+          caption.textContent = "NC OneMap aerial imagery · Approximate parcel area";
+          image.addEventListener("error", () => {
+            image.remove();
+            caption.textContent = "NC OneMap aerial image is unavailable for this lookup.";
+          }, {once:true});
+          figure.append(image, caption);
+          parcelImagery.append(figure);
+        }
       } catch (error) {
         parcelResult.textContent = error.message || "Parcel lookup unavailable.";
       } finally {
@@ -389,10 +482,34 @@ function page(deals, message, nonce, csrf) {
   </script></html>`;
 }
 
+function aerialImageUrl(geometry) {
+  const points = (geometry?.rings ?? []).flat().filter(point => Array.isArray(point) &&
+    Number.isFinite(point[0]) && Number.isFinite(point[1]));
+  if (!points.length) return null;
+  let [west, south] = points[0];
+  let east = west, north = south;
+  for (const [x, y] of points) {
+    west = Math.min(west, x);
+    east = Math.max(east, x);
+    south = Math.min(south, y);
+    north = Math.max(north, y);
+  }
+  const centerX = (west + east) / 2;
+  const centerY = (south + north) / 2;
+  const halfHeight = Math.max(48, (north - south) * 0.62, (east - west) * 0.465);
+  const halfWidth = halfHeight * 4 / 3;
+  const url = new URL("https://services.nconemap.gov/secure/rest/services/Imagery/Orthoimagery_Latest/ImageServer/exportImage");
+  url.search = new URLSearchParams({
+    bbox: [centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight].join(","),
+    bboxSR: "3857", imageSR: "3857", size: "640,480", format: "jpg", f: "image",
+  });
+  return url.href;
+}
+
 export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales}) {
   response.setHeader("Cache-Control", "no-store");
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
-  response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
+  response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src https://services.nconemap.gov; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
   if (!allowedHosts.has(request.headers.host)) return response.writeHead(403).end("Invalid review host");
   const url = new URL(request.url, "http://" + host);
   try {
@@ -420,13 +537,15 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       endpoint.search = new URLSearchParams({
         f:"json", where:"parno = '" + pin + "' OR altparno = '" + pin + "'",
         outFields:"parno,siteadd,scity,cntyname,gisacres,parval,saledate",
-        returnGeometry:"false", resultRecordCount:"8",
+        returnGeometry:"true", outSR:"3857", maxAllowableOffset:"1", resultRecordCount:"8",
       });
       try {
         const upstream = await fetch(endpoint, {signal:AbortSignal.timeout(10000)});
         const result = await upstream.json();
         if (!upstream.ok || !Array.isArray(result.features)) throw new Error("Invalid response");
-        return json(200, result.features.map((feature) => feature.attributes));
+        return json(200, result.features.map((feature) => ({
+          ...feature.attributes, aerialImageUrl: aerialImageUrl(feature.geometry),
+        })));
       } catch {
         return json(502, {error:"NC OneMap is unavailable. Try again later."});
       }
@@ -457,7 +576,7 @@ export async function handleReview(request, response, {host, allowedHosts, allow
     if (request.method === "GET" && url.pathname === "/") {
       const deals = await convex("staging:listReviewDeals", {});
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, await convex("leadDiscovery:catawba", {}).catch(() => null)));
     }
     if (request.method === "POST" && ["/approve", "/intake"].includes(url.pathname)) {
       const origin = request.headers.origin;

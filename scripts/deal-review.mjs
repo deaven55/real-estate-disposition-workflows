@@ -28,6 +28,9 @@ async function convex(name, args) {
   return JSON.parse(stdout);
 }
 
-const countySales = async () => JSON.parse(await readFile(process.env.WHOLESTACK_COUNTY_SALES || "/tmp/wholestack-catawba-index.json", "utf8"));
+const countySalesPath = process.env.WHOLESTACK_COUNTY_SALES || (remoteOrigin
+  ? new URL("../../.wholestack-data/catawba-sales.json", import.meta.url)
+  : "/tmp/wholestack-catawba-index.json");
+const countySales = async () => JSON.parse(await readFile(countySalesPath, "utf8"));
 const server = createServer((request, response) => handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales}));
 server.listen(4173, "127.0.0.1", () => console.log("WholeStack review: http://" + host));

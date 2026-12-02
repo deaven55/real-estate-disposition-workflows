@@ -19,12 +19,64 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
+const offerFields = [
+  ["resaleLow", "Low resale estimate"],
+  ["resaleHigh", "High resale estimate"],
+  ["costs", "Total repairs, closing, and holding costs"],
+  ["profit", "Buyer’s target profit"],
+  ["fee", "Target assignment fee"],
+];
+
+function reviewOffer(form, roster) {
+  const amounts = offerFields.map(([key]) => {
+    const value = form.get(key);
+    return value?.trim() ? Number(value) : NaN;
+  });
+  const [resaleLow, resaleHigh, costs, profit, fee] = amounts;
+  const market = form.get("market");
+  const kind = form.get("kind");
+  if (amounts.some(value => !Number.isFinite(value) || value < 0 || value > 100_000_000) ||
+      resaleLow <= 0 || resaleHigh < resaleLow ||
+      !/^[0-9]{5}$/.test(market ?? "") || !["SFR", "Duplex", "Multi", "Land"].includes(kind)) {
+    return null;
+  }
+  const buyerCeiling = resaleLow - costs - profit;
+  const maxOffer = resaleHigh - costs - profit - fee;
+  const offer = maxOffer > 0 ? {
+    low: Math.max(0, Math.floor(buyerCeiling - fee)),
+    high: Math.floor(maxOffer),
+    targetFee: fee,
+  } : null;
+  const buyerPrice = offer && offer.low > 0 ? offer.low + fee : null;
+  const matches = buyerPrice !== null && Array.isArray(roster) ? roster.filter(buyer =>
+    buyer?.cashVerified === true && buyer.contactAllowed === true &&
+    typeof buyer.name === "string" && buyer.name.trim() &&
+    Array.isArray(buyer.zips) && buyer.zips.includes(market) &&
+    Array.isArray(buyer.propertyTypes) && buyer.propertyTypes.includes(kind) &&
+    Number.isFinite(buyer.maxPrice) && buyer.maxPrice >= buyerPrice &&
+    (buyer.minPrice === undefined || (Number.isFinite(buyer.minPrice) && buyer.minPrice <= buyerPrice))
+  ).slice(0, 10).map(buyer => buyer.name.trim().slice(0, 120)) : [];
+  return {offer, buyerPrice, matches: [...new Set(matches)], rosterAvailable: Array.isArray(roster)};
+}
+
 function page(deals, message, nonce, csrf, discovery) {
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
   const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
     .sort((a, b) => a.auctionDate.localeCompare(b.auctionDate));
-  const leadRows = notices.map(row => `<li><strong>${escape(row.address)}</strong><br>
-    Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}</li>`).join("");
+  const leadRows = notices.map(row => `<li class="lead-card"><strong>${escape(row.address)}</strong><br>
+    Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}
+    <details><summary>Review packet</summary>
+      <p class="tool-note">Confirm the parcel, resale comps, acquisition costs, and auction terms. The published bid is the county’s opening figure.</p>
+      <label>Buyer interest draft<textarea rows="4">Hi [First name], I’m researching a public auction notice for ${escape(row.address)} (county parcel ${escape(row.parcel)}). Is this area in your current buy box? I can share the county notice if you’d like to review it.</textarea></label>
+      <form class="lead-offer" method="post" action="/lead-review/offer">
+        <input type="hidden" name="csrf" value="${csrf}">
+        <label>Confirmed property ZIP <input name="market" required pattern="[0-9]{5}" inputmode="numeric"></label>
+        <label>Confirmed property type <select name="kind" required><option value="">Select type</option><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label>
+        ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
+        <button type="submit" disabled>Calculate and check buyers</button>
+        <p role="status" class="lead-offer-result"></p>
+      </form>
+    </details></li>`).join("");
   const staleDiscovery = discovery && Date.now() - discovery.checkedAt > 30 * 60 * 60 * 1000;
   const leadStatus = discovery
     ? "Last checked " + new Date(discovery.checkedAt).toLocaleString("en-US", {timeZone:"America/New_York", timeZoneName:"short"})
@@ -108,6 +160,14 @@ function page(deals, message, nonce, csrf, discovery) {
     #parcel-imagery figure{margin:0;max-width:40rem}
     #parcel-imagery img{display:block;width:100%;height:auto;aspect-ratio:4/3;border:1px solid var(--line);border-radius:.65rem;background:#eee8f8}
     #parcel-imagery figcaption{margin-top:.4rem;color:var(--muted);font-size:.875rem}
+    .lead-cards{padding:0;list-style:none;display:grid;gap:.65rem}
+    .lead-card{padding:.75rem;border:1px solid var(--line);border-radius:.65rem;background:white}
+    .lead-card summary{cursor:pointer;font-weight:650;padding:.5rem 0;color:var(--purple)}
+    .lead-offer{display:grid;gap:.6rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .lead-offer label{display:grid;min-width:0;gap:.2rem;font-size:.9rem}
+    .lead-offer button,.lead-offer-result{grid-column:1/-1}
+    .lead-offer-result{margin:0;white-space:pre-line}
+    @media(max-width:520px){.lead-offer{grid-template-columns:minmax(0,1fr)}}
   </style>
   <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
   <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#property-tools">Property tools</a><a href="#staged-deals">Staged deals</a></nav>
@@ -115,7 +175,7 @@ function page(deals, message, nonce, csrf, discovery) {
     <p role="status">${escape(leadStatus)}${staleDiscovery ? " · The daily check is overdue." : ""}</p>
     <p>Review the county notice and parcel before pursuing a property. Starting bids are auction figures.</p>
     <p><a href="https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/">County source</a></p>
-    ${leadRows ? `<ul>${leadRows}</ul>` : discovery ? "<p>No upcoming notices in the last successful check.</p>" : ""}
+    ${leadRows ? `<ul class="lead-cards">${leadRows}</ul>` : discovery ? "<p>No upcoming notices in the last successful check.</p>" : ""}
   </details>
   <h2 id="property-tools">Property tools</h2>
   <details><summary>Catawba County sale candidates</summary>
@@ -344,6 +404,34 @@ function page(deals, message, nonce, csrf, discovery) {
         parcelButton.disabled = false;
       }
     });
+    for (const form of document.querySelectorAll(".lead-offer")) {
+      const button = form.querySelector("button");
+      const result = form.querySelector(".lead-offer-result");
+      button.disabled = false;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        result.textContent = "Checking offer and buyers…";
+        try {
+          const response = await fetch(form.action, {method:"POST", body:new URLSearchParams(new FormData(form))});
+          if (!response.ok) throw new Error(response.status === 400 ? "Check the ZIP, property type, and estimated amounts." : "Review is unavailable. Reload the dashboard and retry.");
+          const data = await response.json();
+          const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", maximumFractionDigits:0});
+          const offer = data.offer
+            ? "Modeled offer range: " + money.format(data.offer.low) + " to " + money.format(data.offer.high) + ". Target fee: " + money.format(data.offer.targetFee) + "."
+            : "No positive offer under these assumptions.";
+          const buyers = !data.rosterAvailable ? "Buyer roster unavailable."
+            : data.buyerPrice === null ? "A positive conservative offer is needed to check buyers."
+            : data.matches.length ? "Cash-buyer matches at " + money.format(data.buyerPrice) + ": " + data.matches.join(", ") + "."
+            : "No verified cash buyers in the roster fit the ZIP, property type, and price.";
+          result.textContent = offer + "\\n" + buyers;
+        } catch (error) {
+          result.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
     const sale = document.querySelector("#sale-calc");
     sale.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -506,7 +594,7 @@ function aerialImageUrl(geometry) {
   return url.href;
 }
 
-export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales}) {
+export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales, buyerRoster = async () => null}) {
   response.setHeader("Cache-Control", "no-store");
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
   response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src https://services.nconemap.gov; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
@@ -578,7 +666,7 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, await convex("leadDiscovery:catawba", {}).catch(() => null)));
     }
-    if (request.method === "POST" && ["/approve", "/intake"].includes(url.pathname)) {
+    if (request.method === "POST" && ["/approve", "/intake", "/lead-review/offer"].includes(url.pathname)) {
       const origin = request.headers.origin;
       const sameOriginNavigation = request.headers["sec-fetch-site"] === "same-origin";
       if (request.headers["sec-fetch-site"] === "cross-site" ||
@@ -595,6 +683,11 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       }
       const form = new URLSearchParams(body);
       if (form.get("csrf") !== csrf) return response.writeHead(403).end("Approval form expired. Reload the queue and retry.");
+      if (url.pathname === "/lead-review/offer") {
+        const result = reviewOffer(form, await buyerRoster().catch(() => null));
+        if (!result) return response.writeHead(400).end("Invalid offer inputs");
+        return response.writeHead(200, {"Content-Type":"application/json"}).end(JSON.stringify(result));
+      }
       if (url.pathname === "/intake") {
         const field = (name) => (form.get(name) || "").trim();
         const street = field("street");

@@ -256,9 +256,13 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
     .reviewed-sales li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .5rem;padding:.5rem 0;border-bottom:1px solid var(--line)}
     .reviewed-sales li span{grid-column:1/-1;font-size:.875rem;color:var(--muted)}
     @media(max-width:520px){.lead-offer{grid-template-columns:minmax(0,1fr)}}
+    .buyer-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.6rem;list-style:none;padding:0}
+    .buyer-directory li{padding:.7rem .75rem;border:1px solid var(--line);border-radius:.55rem}
+    .buyer-directory a{color:var(--purple);font-weight:700}
+    .buyer-directory span,.buyer-directory p{display:block;margin:.2rem 0;color:var(--muted);font-size:.875rem}
   </style>
   <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
-  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#property-tools">Property tools</a><a href="#staged-deals">Staged deals</a></nav>
+  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
   ${catawbaInbox}
   ${gastonInbox}
   <h2 id="property-tools">Property tools</h2>
@@ -350,6 +354,27 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
       <p role="status" id="sale-result"></p>
       <small>Figures are planning estimates. Calculations stay in this page.</small>
     </form>
+  </details>
+  <h2 id="buyer-prospects">Buyer prospects</h2>
+  <details><summary>Gaston and Catawba shortlist</summary>
+    <p>Public acquisition pages. Confirm the buy box, funding, and permission to send deals before adding a prospect to the matching roster.</p>
+    <ul class="buyer-directory">
+      <li><a href="https://capecoastinvestments.com/wholesalers">Cape Coast Investments</a><span>House buyer · Charlotte metro</span><p>Publishes a house and small multifamily buy box and invites wholesale assignments. Confirm Gaston 28054 coverage and auction interest.</p></li>
+      <li><a href="https://monthavencapital.com/">Monthaven Home Buyers</a><span>House buyer · Gaston and Catawba</span><p>Advertises direct house purchases in both counties. Confirm assignment and auction policies.</p></li>
+      <li><a href="https://www.jandbhomebuyers.net/faq/">J&B Homebuyers</a><span>House buyer · Gaston County</span><p>Advertises direct house purchases and lists Gastonia. Confirm acquisition criteria and assignment policy.</p></li>
+      <li><a href="https://formahomebuilder.com/we-buy-land/">Forma Home Builders</a><span>Land buyer · Gaston County</span><p>Solicits buildable residential land from owners, investors, and agents.</p></li>
+      <li><a href="https://buy-sell.land/counties/catawba">Buy Sell Land NC LLC</a><span>Land buyer · Catawba County</span><p>Advertises purchases of vacant lots, rural acreage, and infill parcels.</p></li>
+      <li><a href="https://www.charlottewholesaleproperties.com/contact-us/">Charlotte Wholesale Properties</a><span>Distribution partner · Charlotte area</span><p>Invites deal partnerships. Confirm coverage, fees, and role for each deal.</p></li>
+    </ul>
+  </details>
+  <details><summary>Find more buyers</summary>
+    <ul class="buyer-directory">
+      <li><a href="https://www.gastongov.com/1124/Property-Records-Search">Gaston Register of Deeds</a><p>Look up recorded purchases and repeat entity names.</p></li>
+      <li><a href="https://propwire.com/">PropWire</a><p>Use recent transaction and cash-buyer filters to find leads to verify.</p></li>
+      <li><a href="https://metrolinareia.org/about-us/">Metrolina REIA</a><p>Greater Charlotte investor association.</p></li>
+      <li><a href="https://www.jointhebuildgroup.com/">B.U.I.L.D. Group</a><p>Charlotte investor meetup with a link to its Facebook group.</p></li>
+      <li><a href="https://www.biggerpockets.com/forums/521/topics/1300560-cash-flow-breakfast-club-charlotte-nc-rei-investor-event">BiggerPockets</a><p>Charlotte investor networking and meetups.</p></li>
+    </ul>
   </details>
   <h2 id="staged-deals">Staged deals</h2>
   ${message ? `<p role="status">${escape(message)}</p>` : ""}

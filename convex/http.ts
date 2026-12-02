@@ -71,6 +71,38 @@ http.route({
     }
   }),
 });
+http.route({
+  path: "/lead-discovery/catawba",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const secret = process.env.WHOLESTACK_LEAD_INGEST_TOKEN;
+    if (!secret || secret.length < 32) return json({error:"Lead import unavailable"}, 503);
+    if (request.headers.get("Authorization") !== "Bearer " + secret) {
+      return json({error:"Unauthorized"}, 401);
+    }
+    try {
+      return json(await ctx.runMutation(internal.leadDiscovery.replaceCatawba, await request.json()));
+    } catch {
+      return json({error:"Could not store county snapshot"}, 400);
+    }
+  }),
+});
+http.route({
+  path: "/lead-discovery/gaston",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const secret = process.env.WHOLESTACK_LEAD_INGEST_TOKEN;
+    if (!secret || secret.length < 32) return json({error:"Lead import unavailable"}, 503);
+    if (request.headers.get("Authorization") !== "Bearer " + secret) {
+      return json({error:"Unauthorized"}, 401);
+    }
+    try {
+      return json(await ctx.runMutation(internal.leadDiscovery.replaceGaston, await request.json()));
+    } catch {
+      return json({error:"Could not store county snapshot"}, 400);
+    }
+  }),
+});
 const dashboardAction = httpAction(async (ctx, request) => {
   const secret = process.env.WHOLESTACK_REVIEW_TOKEN;
   if (!secret || secret.length < 32) return json({error:"Dashboard service unavailable"}, 503);
@@ -83,6 +115,12 @@ const dashboardAction = httpAction(async (ctx, request) => {
   }
   if (difference !== 0) return json({error:"Unauthorized"}, 401);
   const path = new URL(request.url).pathname;
+  if (path === "/dashboard/discovered-leads/gaston") {
+    return json({data:await ctx.runQuery(internal.leadDiscovery.gaston, {})});
+  }
+  if (path === "/dashboard/discovered-leads") {
+    return json({data:await ctx.runQuery(internal.leadDiscovery.catawba, {})});
+  }
   if (path === "/dashboard/list") {
     return json({data:await ctx.runQuery(internal.staging.listReviewDeals, {})});
   }
@@ -101,7 +139,7 @@ const dashboardAction = httpAction(async (ctx, request) => {
     return json({error:"Could not complete dashboard operation"}, 400);
   }
 });
-for (const path of ["/dashboard/list", "/dashboard/approve", "/dashboard/intake"]) {
+for (const path of ["/dashboard/list", "/dashboard/approve", "/dashboard/intake", "/dashboard/discovered-leads", "/dashboard/discovered-leads/gaston"]) {
   http.route({path, method:"POST", handler:dashboardAction});
 }
 

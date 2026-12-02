@@ -1,6 +1,6 @@
 export async function requestConvex(name, args, serviceUrl, token) {
     const routes = {"staging:listReviewDeals":"/dashboard/list", "staging:approveDeal":"/dashboard/approve",
-      "staging:createDeal":"/dashboard/intake", "leadDiscovery:catawba":"/dashboard/discovered-leads"};
+      "staging:createDeal":"/dashboard/intake", "leadDiscovery:catawba":"/dashboard/discovered-leads", "leadDiscovery:gaston":"/dashboard/discovered-leads/gaston"};
     if (!serviceUrl || !token || !routes[name]) throw new Error("Hosted review service is not configured");
     const endpoint = new URL(routes[name], serviceUrl);
     if (endpoint.protocol !== "https:" || !endpoint.hostname.endsWith(".convex.site")) {
@@ -59,28 +59,38 @@ function reviewOffer(form, roster) {
   return {offer, buyerPrice, matches: [...new Set(matches)], rosterAvailable: Array.isArray(roster)};
 }
 
-function page(deals, message, nonce, csrf, discovery) {
+function page(deals, message, nonce, csrf, catawba, gaston) {
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
-  const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
-    .sort((a, b) => a.auctionDate.localeCompare(b.auctionDate));
-  const leadRows = notices.map(row => `<li class="lead-card"><strong>${escape(row.address)}</strong><br>
-    Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}
-    <details><summary>Review packet</summary>
-      <p class="tool-note">Confirm the parcel, resale comps, acquisition costs, and auction terms. The published bid is the county’s opening figure.</p>
-      <label>Buyer interest draft<textarea rows="4">Hi [First name], I’m researching a public auction notice for ${escape(row.address)} (county parcel ${escape(row.parcel)}). Is this area in your current buy box? I can share the county notice if you’d like to review it.</textarea></label>
-      <form class="lead-offer" method="post" action="/lead-review/offer">
-        <input type="hidden" name="csrf" value="${csrf}">
-        <label>Confirmed property ZIP <input name="market" required pattern="[0-9]{5}" inputmode="numeric"></label>
-        <label>Confirmed property type <select name="kind" required><option value="">Select type</option><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label>
-        ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
-        <button type="submit" disabled>Calculate and check buyers</button>
-        <p role="status" class="lead-offer-result"></p>
-      </form>
-    </details></li>`).join("");
-  const staleDiscovery = discovery && Date.now() - discovery.checkedAt > 30 * 60 * 60 * 1000;
-  const leadStatus = discovery
-    ? "Last checked " + new Date(discovery.checkedAt).toLocaleString("en-US", {timeZone:"America/New_York", timeZoneName:"short"})
-    : "The last successful source check is unavailable.";
+  const countyInbox = (discovery, county, id, sourceUrl) => {
+    const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
+      .sort((a, b) => a.auctionDate.localeCompare(b.auctionDate));
+    const leadRows = notices.map(row => `<li class="lead-card"><strong>${escape(row.address)}</strong><br>
+      Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}
+      <details><summary>Review packet</summary>
+        <p class="tool-note">Confirm the parcel, resale comps, acquisition costs, and auction terms. The published bid is the county’s opening figure.</p>
+        <label>Buyer interest draft<textarea rows="4">Hi [First name], I’m researching a public auction notice for ${escape(row.address)} (county parcel ${escape(row.parcel)}). Is this area in your current buy box? I can share the county notice if you’d like to review it.</textarea></label>
+        <form class="lead-offer" method="post" action="/lead-review/offer">
+          <input type="hidden" name="csrf" value="${csrf}">
+          <label>Confirmed property ZIP <input name="market" required pattern="[0-9]{5}" inputmode="numeric"></label>
+          <label>Confirmed property type <select name="kind" required><option value="">Select type</option><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label>
+          ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
+          <button type="submit" disabled>Calculate and check buyers</button>
+          <p role="status" class="lead-offer-result"></p>
+        </form>
+      </details></li>`).join("");
+    const staleDiscovery = discovery && Date.now() - discovery.checkedAt > 30 * 60 * 60 * 1000;
+    const leadStatus = discovery
+      ? "Last checked " + new Date(discovery.checkedAt).toLocaleString("en-US", {timeZone:"America/New_York", timeZoneName:"short"})
+      : "The last successful source check is unavailable.";
+    return `<details id="${id}" class="county-inbox" open><summary>Needs Review · ${county} tax foreclosure notices (${notices.length})</summary>
+    <p role="status">${escape(leadStatus)}${staleDiscovery ? " · The daily check is overdue." : ""}</p>
+    <p>Review the county notice and parcel before pursuing a property. Starting bids are auction figures.</p>
+    <p><a href="${sourceUrl}">County source</a></p>
+    ${leadRows ? `<ul class="lead-cards">${leadRows}</ul>` : discovery ? "<p>No upcoming notices in the last successful check.</p>" : ""}
+  </details>`;
+  };
+  const catawbaInbox = countyInbox(catawba, "Catawba", "lead-inbox", "https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/");
+  const gastonInbox = countyInbox(gaston, "Gaston", "gaston-inbox", "https://www.gastongov.com/669/Tax-Foreclosure-Sales");
   const rows = deals.map((deal) => `<tr data-property-type="${escape(deal.propertyType ?? "")}" data-deal-id="${escape(deal.id)}" data-approval="${deal.active ? "approved" : "staged"}" data-score="${escape(deal.score ?? "")}" data-asking="${escape(deal.askingPrice)}">
     <th scope="row">${escape(deal.address)}<br><small>${escape(deal.propertyType ?? "")}</small><br><button type="button" class="screen-deal" data-price="${escape(deal.askingPrice)}" data-arv="${escape(deal.arv)}" data-repairs="${escape(deal.repairEstimate ?? "")}" aria-label="Screen ${escape(deal.address)}" disabled>Screen deal</button></th><td data-label="Asking price">${currency.format(deal.askingPrice)}</td>
     <td data-label="ARV">${currency.format(deal.arv)}</td><td data-label="Score">${escape(deal.score ?? "Unscored")}</td>
@@ -127,7 +137,7 @@ function page(deals, message, nonce, csrf, discovery) {
     main>details>summary::after{content:'+';display:grid;place-items:center;flex:0 0 1.75rem;height:1.75rem;border-radius:50%;background:#f1eafa;color:var(--purple);font-size:1.25rem;line-height:1}
     main>details[open]>summary::after{content:'−'}
     main>details[open]{padding-bottom:.8rem}main>details>p{margin:.55rem 0;color:var(--muted)}
-    #lead-inbox{border-color:#d4c3ed;background:#fcf9ff}#lead-inbox>summary{color:#3e246e}
+    .county-inbox{border-color:#d4c3ed;background:#fcf9ff}.county-inbox>summary{color:#3e246e}
     .tool-note{margin:.35rem 0;color:var(--muted);font-size:.9rem}
     .deal-filters,#comp-search,#parcel-form{display:grid;gap:.75rem;align-items:end}
     .deal-filters{grid-template-columns:repeat(2,minmax(0,1fr));margin:.65rem 0 1rem}
@@ -171,12 +181,8 @@ function page(deals, message, nonce, csrf, discovery) {
   </style>
   <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
   <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#property-tools">Property tools</a><a href="#staged-deals">Staged deals</a></nav>
-  <details id="lead-inbox" open><summary>Needs Review · Catawba tax foreclosure notices (${notices.length})</summary>
-    <p role="status">${escape(leadStatus)}${staleDiscovery ? " · The daily check is overdue." : ""}</p>
-    <p>Review the county notice and parcel before pursuing a property. Starting bids are auction figures.</p>
-    <p><a href="https://www.catawbacountync.gov/county-services/tax/online-search/search-foreclosure-sales/">County source</a></p>
-    ${leadRows ? `<ul class="lead-cards">${leadRows}</ul>` : discovery ? "<p>No upcoming notices in the last successful check.</p>" : ""}
-  </details>
+  ${catawbaInbox}
+  ${gastonInbox}
   <h2 id="property-tools">Property tools</h2>
   <details><summary>Catawba County sale candidates</summary>
     <form id="comp-search" class="draft">
@@ -662,9 +668,13 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       return response.end(csv);
     }
     if (request.method === "GET" && url.pathname === "/") {
-      const deals = await convex("staging:listReviewDeals", {});
+      const [deals, catawba, gaston] = await Promise.all([
+        convex("staging:listReviewDeals", {}),
+        convex("leadDiscovery:catawba", {}).catch(() => null),
+        convex("leadDiscovery:gaston", {}).catch(() => null),
+      ]);
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, await convex("leadDiscovery:catawba", {}).catch(() => null)));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, catawba, gaston));
     }
     if (request.method === "POST" && ["/approve", "/intake", "/lead-review/offer"].includes(url.pathname)) {
       const origin = request.headers.origin;

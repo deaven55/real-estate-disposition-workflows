@@ -66,12 +66,14 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
       .sort((a, b) => a.auctionDate.localeCompare(b.auctionDate));
     const leadRows = notices.map(row => `<li class="lead-card"><strong>${escape(row.address)}</strong><br>
       Auction ${escape(row.auctionDate)} · Starting bid ${escape(row.startingBid || "unpublished")} · Parcel ${escape(row.parcel)} · Case ${escape(row.caseNumber)}
-      <details><summary>Review packet</summary>
+      <details class="lead-packet" data-parcel="${escape(row.parcel)}" data-county="${county}"><summary>Review packet</summary>
+        <p class="lead-parcel-status" role="status"></p>
+        <div class="lead-parcel-imagery"></div>
         <p class="tool-note">Confirm the parcel, resale comps, acquisition costs, and auction terms. The published bid is the county’s opening figure.</p>
         <label>Buyer interest draft<textarea rows="4">Hi [First name], I’m researching a public auction notice for ${escape(row.address)} (county parcel ${escape(row.parcel)}). Is this area in your current buy box? I can share the county notice if you’d like to review it.</textarea></label>
         <form class="lead-offer" method="post" action="/lead-review/offer">
           <input type="hidden" name="csrf" value="${csrf}">
-          <label>Confirmed property ZIP <input name="market" required pattern="[0-9]{5}" inputmode="numeric"></label>
+          <label>Confirmed property ZIP <input name="market" required pattern="[0-9]{5}" inputmode="numeric" value="${escape(row.address.match(/(?:^|[^0-9])([0-9]{5})(?:-[0-9]{4})?$/)?.[1] ?? "")}"></label>
           <label>Confirmed property type <select name="kind" required><option value="">Select type</option><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label>
           ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
           <button type="submit" disabled>Calculate and check buyers</button>
@@ -165,11 +167,11 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
       .table tbody{display:grid;gap:.65rem}.table tr{background:white;border:1px solid var(--line);border-radius:.8rem;padding:.75rem .85rem;overflow-wrap:anywhere}
       .table td,.table th{padding:.35rem 0}.table th{padding-bottom:.55rem;border-bottom:1px solid var(--line)}
     }
-    #parcel-imagery{grid-column:1/-1;display:grid;gap:.75rem}
-    #parcel-imagery:empty{display:none}
-    #parcel-imagery figure{margin:0;max-width:40rem}
-    #parcel-imagery img{display:block;width:100%;height:auto;aspect-ratio:4/3;border:1px solid var(--line);border-radius:.65rem;background:#eee8f8}
-    #parcel-imagery figcaption{margin-top:.4rem;color:var(--muted);font-size:.875rem}
+    :is(#parcel-imagery,.lead-parcel-imagery){grid-column:1/-1;display:grid;gap:.75rem}
+    :is(#parcel-imagery,.lead-parcel-imagery):empty{display:none}
+    :is(#parcel-imagery,.lead-parcel-imagery) figure{margin:0;max-width:40rem}
+    :is(#parcel-imagery,.lead-parcel-imagery) img{display:block;width:100%;height:auto;aspect-ratio:4/3;border:1px solid var(--line);border-radius:.65rem;background:#eee8f8}
+    :is(#parcel-imagery,.lead-parcel-imagery) figcaption{margin-top:.4rem;color:var(--muted);font-size:.875rem}
     .lead-cards{padding:0;list-style:none;display:grid;gap:.65rem}
     .lead-card{padding:.75rem;border:1px solid var(--line);border-radius:.65rem;background:white}
     .lead-card summary{cursor:pointer;font-weight:650;padding:.5rem 0;color:var(--purple)}
@@ -367,6 +369,60 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
         compButton.disabled = false;
       }
     });
+    function renderParcelAerials(data, container) {
+      for (const parcel of data.filter(record => record.aerialImageUrl)) {
+        const figure = document.createElement("figure");
+        const image = document.createElement("img");
+        image.alt = "Aerial view near " + (parcel.siteadd || "parcel " + parcel.parno);
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        image.src = parcel.aerialImageUrl;
+        const caption = document.createElement("figcaption");
+        caption.textContent = "NC OneMap aerial imagery · Approximate parcel area";
+        image.addEventListener("error", () => {
+          image.remove();
+          caption.textContent = "NC OneMap aerial image is unavailable for this lookup.";
+        }, {once:true});
+        figure.append(image, caption);
+        container.append(figure);
+      }
+    }
+    for (const packet of document.querySelectorAll(".lead-packet")) {
+      let loading = false;
+      let loaded = false;
+      packet.addEventListener("toggle", async () => {
+        if (!packet.open || loaded || loading) return;
+        loading = true;
+        const status = packet.querySelector(".lead-parcel-status");
+        status.textContent = "Looking up county parcel…";
+        try {
+          const pin = packet.dataset.parcel.trim();
+          if (!/^[0-9]{6,20}$/.test(pin)) {
+            status.textContent = "Check the county notice for the parcel identifier.";
+            loaded = true;
+            return;
+          }
+          const params = new URLSearchParams({pin, county:packet.dataset.county});
+          const response = await fetch("/parcel?" + params);
+          if (!response.ok) throw new Error("Parcel lookup unavailable. Reopen the packet to retry.");
+          const parcels = await response.json();
+          const parcel = parcels.find(record => String(record.parno).trim() === pin) ??
+            (parcels.length === 1 ? parcels[0] : null);
+          if (parcel) {
+            const reportedValue = parcel.parval > 0 ? new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0}).format(parcel.parval) : "";
+            status.textContent = ["County parcel " + parcel.parno, parcel.gisacres > 0 ? parcel.gisacres.toFixed(2) + " GIS acres" : "", reportedValue ? "Reported parcel value " + reportedValue : ""].filter(Boolean).join(" · ");
+            renderParcelAerials([parcel], packet.querySelector(".lead-parcel-imagery"));
+          } else {
+            status.textContent = "No unambiguous parcel matched the county notice.";
+          }
+          loaded = true;
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          loading = false;
+        }
+      });
+    }
     const parcelForm = document.querySelector("#parcel-form");
     const parcelButton = parcelForm.querySelector("button");
     const parcelResult = document.querySelector("#parcel-result");
@@ -388,22 +444,7 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
           p.parval > 0 ? "Reported parcel value: " + new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(p.parval) : "",
           p.saledate ? "Last recorded transfer: " + new Date(p.saledate).toISOString().slice(0,10) : "",
         ].filter(Boolean).join(" · ")).join(" | ") : "No parcel matched that ID.";
-        for (const parcel of data.filter(record => record.aerialImageUrl)) {
-          const figure = document.createElement("figure");
-          const image = document.createElement("img");
-          image.alt = "Aerial view near " + (parcel.siteadd || "parcel " + parcel.parno);
-          image.loading = "lazy";
-          image.referrerPolicy = "no-referrer";
-          image.src = parcel.aerialImageUrl;
-          const caption = document.createElement("figcaption");
-          caption.textContent = "NC OneMap aerial imagery · Approximate parcel area";
-          image.addEventListener("error", () => {
-            image.remove();
-            caption.textContent = "NC OneMap aerial image is unavailable for this lookup.";
-          }, {once:true});
-          figure.append(image, caption);
-          parcelImagery.append(figure);
-        }
+        renderParcelAerials(data, parcelImagery);
       } catch (error) {
         parcelResult.textContent = error.message || "Parcel lookup unavailable.";
       } finally {
@@ -625,11 +666,14 @@ export async function handleReview(request, response, {host, allowedHosts, allow
     }
     if (request.method === "GET" && url.pathname === "/parcel") {
       const pin = url.searchParams.get("pin") || "";
+      const county = url.searchParams.get("county");
       const json = (status, value) => response.writeHead(status, {"Content-Type":"application/json"}).end(JSON.stringify(value));
       if (!/^[0-9]{6,20}$/.test(pin)) return json(400, {error:"Enter a numeric parcel ID."});
+      if (county && !["Catawba", "Gaston"].includes(county)) return json(400, {error:"Unsupported notice county."});
       const endpoint = new URL("https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1/query");
       endpoint.search = new URLSearchParams({
-        f:"json", where:"parno = '" + pin + "' OR altparno = '" + pin + "'",
+        f:"json", where:"(parno = '" + pin + "' OR altparno = '" + pin + "')" +
+          (county ? " AND UPPER(cntyname) = '" + county.toUpperCase() + "'" : ""),
         outFields:"parno,siteadd,scity,cntyname,gisacres,parval,saledate",
         returnGeometry:"true", outSR:"3857", maxAllowableOffset:"1", resultRecordCount:"8",
       });

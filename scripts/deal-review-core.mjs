@@ -59,6 +59,77 @@ function reviewOffer(form, roster) {
   return {offer, buyerPrice, matches: [...new Set(matches)], rosterAvailable: Array.isArray(roster)};
 }
 
+// Manually reviewed Canopy MLS sales published by Redfin, keyed to the county parcel.
+const reviewedGastonSales = new Map([["196765", {
+  subject: "Single-family · 2 beds · 1 bath · 846 sq ft",
+  subjectSource: "https://www.redfin.com/NC/Gastonia/96-Park-Dr-28054/home/41031771",
+  sales: [
+  {
+    "address": "1727 Spencer Mountain Rd",
+    "date": "2026-11-18",
+    "price": 110000,
+    "sqft": 975,
+    "rooms": "2 beds · 1.5 baths",
+    "condition": "Renovation needed per listing",
+    "source": "https://www.redfin.com/NC/Gastonia/1727-Spencer-Mountain-Rd-28054/home/41056401",
+    "scenario": false
+  },
+  {
+    "address": "1323 Second St",
+    "date": "2026-11-13",
+    "price": 132500,
+    "sqft": 710,
+    "rooms": "2 beds · 1 bath",
+    "condition": "Move-in ready per listing",
+    "source": "https://www.redfin.com/NC/Gastonia/1323-Second-St-28054/home/41032659",
+    "scenario": true
+  },
+  {
+    "address": "2827 E Long Ave",
+    "date": "2026-10-22",
+    "price": 195000,
+    "sqft": 780,
+    "rooms": "2 beds · 1 bath",
+    "condition": "Renovated with a detached finished-use space per listing",
+    "source": "https://www.redfin.com/NC/Gastonia/2827-E-Long-Ave-28054/home/41032488",
+    "scenario": false
+  },
+  {
+    "address": "2606 E Spencer Ave",
+    "date": "2026-06-11",
+    "price": 125500,
+    "sqft": 665,
+    "rooms": "2 beds · 1 bath",
+    "condition": "Partial updates and unfinished kitchen per listing",
+    "source": "https://www.redfin.com/NC/Gastonia/2606-E-Spencer-Ave-28054/home/41031252",
+    "scenario": true
+  }
+],
+}]]);
+
+function reviewedSalesPanel(county, parcel, now = Date.now()) {
+  const research = county === "Gaston" ? reviewedGastonSales.get(String(parcel).trim()) : null;
+  if (!research) return "";
+  const cutoff = new Date(now - 365 * 86400000).toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
+  const current = research.sales.filter(sale => sale.date >= cutoff && sale.date <= today);
+  const benchmarks = current.filter(sale => sale.scenario).map(sale => sale.price);
+  const priceInputs = benchmarks.length >= 2 ? {low:Math.min(...benchmarks), high:Math.max(...benchmarks)} : null;
+  return `<section class="reviewed-sales" aria-label="Reviewed nearby sales">
+    <h3>Reviewed nearby sales</h3>
+    <p><a href="${escape(research.subjectSource)}">Subject property record</a> · ${escape(research.subject)}</p>
+    ${current.length ? `<ul>${current.map(sale => `<li>
+      <a href="${escape(sale.source)}">${escape(sale.address)}</a> <strong>${currency.format(sale.price)}</strong>
+      <span>${escape(sale.date)} · ${escape(sale.rooms)} · ${sale.sqft.toLocaleString("en-US")} sq ft</span>
+      <span>${escape(sale.condition)}${sale.scenario ? " · Scenario reference" : ""}</span>
+    </li>`).join("")}</ul>` : "<p>Reviewed sales are older than 12 months.</p>"}
+    ${priceInputs ? `<p>Scenario references: <strong>${currency.format(priceInputs.low)}–${currency.format(priceInputs.high)}</strong>. This is the observed price span for the two marked sales. Confirm the subject’s condition before using any resale assumption.</p>
+    <button type="button" class="use-reviewed-sales" data-low="${priceInputs.low}" data-high="${priceInputs.high}" disabled>Use prices for a scenario</button>
+    <p class="reviewed-sales-status" role="status"></p>` : ""}
+    <small>Sources: Canopy MLS via Redfin. Sales reviewed individually.</small>
+  </section>`;
+}
+
 function page(deals, message, nonce, csrf, catawba, gaston) {
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
   const countyInbox = (discovery, county, id, sourceUrl) => {
@@ -69,6 +140,7 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
       <details class="lead-packet" data-parcel="${escape(row.parcel)}" data-county="${county}"><summary>Review packet</summary>
         <p class="lead-parcel-status" role="status"></p>
         <div class="lead-parcel-imagery"></div>
+        ${reviewedSalesPanel(county, row.parcel)}
         <p class="tool-note">Confirm the parcel, resale comps, acquisition costs, and auction terms. The published bid is the county’s opening figure.</p>
         <label>Buyer interest draft<textarea rows="4">Hi [First name], I’m researching a public auction notice for ${escape(row.address)} (county parcel ${escape(row.parcel)}). Is this area in your current buy box? I can share the county notice if you’d like to review it.</textarea></label>
         <form class="lead-offer" method="post" action="/lead-review/offer">
@@ -179,6 +251,10 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
     .lead-offer label{display:grid;min-width:0;gap:.2rem;font-size:.9rem}
     .lead-offer button,.lead-offer-result{grid-column:1/-1}
     .lead-offer-result{margin:0;white-space:pre-line}
+    .reviewed-sales{padding:.75rem;background:#faf8fd;border-radius:.6rem;margin:.75rem 0}
+    .reviewed-sales h3,.reviewed-sales p{margin:.35rem 0}.reviewed-sales ul{display:grid;gap:.4rem;list-style:none;padding:0}
+    .reviewed-sales li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .5rem;padding:.5rem 0;border-bottom:1px solid var(--line)}
+    .reviewed-sales li span{grid-column:1/-1;font-size:.875rem;color:var(--muted)}
     @media(max-width:520px){.lead-offer{grid-template-columns:minmax(0,1fr)}}
   </style>
   <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
@@ -451,6 +527,18 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
         parcelButton.disabled = false;
       }
     });
+    for (const button of document.querySelectorAll(".use-reviewed-sales")) {
+      button.disabled = false;
+      button.addEventListener("click", () => {
+        const form = button.closest(".lead-packet").querySelector(".lead-offer");
+        form.elements.namedItem("resaleLow").value = button.dataset.low;
+        form.elements.namedItem("resaleHigh").value = button.dataset.high;
+        const type = form.elements.namedItem("kind");
+        if (!type.value) type.value = "SFR";
+        form.querySelector(".lead-offer-result").textContent = "";
+        button.parentElement.querySelector(".reviewed-sales-status").textContent = "Scenario inputs filled. Add costs and buyer requirements to calculate.";
+      });
+    }
     for (const form of document.querySelectorAll(".lead-offer")) {
       const button = form.querySelector("button");
       const result = form.querySelector(".lead-offer-result");

@@ -32,5 +32,10 @@ const countySalesPath = process.env.WHOLESTACK_COUNTY_SALES || (remoteOrigin
   ? new URL("../../.wholestack-data/catawba-sales.json", import.meta.url)
   : "/tmp/wholestack-catawba-index.json");
 const countySales = async () => JSON.parse(await readFile(countySalesPath, "utf8"));
-const server = createServer((request, response) => handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales}));
+// The private roster contains name, zips, propertyTypes, maxPrice, optional minPrice,
+// and explicit cashVerified and contactAllowed flags. Keep it outside the repository.
+const buyerRoster = async () => process.env.WHOLESTACK_BUYER_ROSTER
+  ? JSON.parse(await readFile(process.env.WHOLESTACK_BUYER_ROSTER, "utf8"))
+  : null;
+const server = createServer((request, response) => handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales, buyerRoster}));
 server.listen(4173, "127.0.0.1", () => console.log("WholeStack review: http://" + host));

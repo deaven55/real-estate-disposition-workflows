@@ -20,11 +20,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   discover:
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [nc-catawba-tax-foreclosure, nc-gaston-tax-foreclosure]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       WHOLESTACK_LEAD_CONVEX_URL: ${{ vars.WHOLESTACK_LEAD_CONVEX_URL }}
       WHOLESTACK_LEAD_INGEST_TOKEN: ${{ secrets.WHOLESTACK_LEAD_INGEST_TOKEN }}
+      COUNTY_SOURCE: ${{ matrix.source }}
       PREVIEW: ${{ inputs.preview }}
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +38,7 @@ jobs:
       - name: Discover public notices
         run: |
           if [ "$PREVIEW" = true ]; then
-            python3 scripts/discover-catawba-leads.py --preview
+            python3 scripts/discover-catawba-leads.py --source "$COUNTY_SOURCE" --preview
           else
-            python3 scripts/discover-catawba-leads.py
+            python3 scripts/discover-catawba-leads.py --source "$COUNTY_SOURCE"
           fi

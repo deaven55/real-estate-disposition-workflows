@@ -204,6 +204,20 @@ function nationalBuyerDirectory(nonce) {
     </div>
     <p id="national-buyer-status" role="status">Choose a state to see buyer prospects.</p>
     <div id="national-buyer-results">${marketGroups}</div>
+    <details>
+      <summary>Published buy boxes and wholesaler intake</summary>
+      <p>Use these public criteria to guide your search. Confirm the latest limits and the buyer’s funding for a specific deal.</p>
+      <ul class="buyer-directory">
+        <li><a href="https://blueoxlandco.com/buy-box">Blue Ox Land Co.</a><span>Rural land · all 50 states</span>
+          <p>Vacant rural land from 1 acre, with a preference for 20+ acres and recorded access. Most active in MN, WI, IA, IN, NC, TN, GA, and SC. Gather the county, parcel ID, acreage, asking price, access, and seller situation. <a href="https://blueoxlandco.com/submit-a-deal">Submit a land lead</a>.</p></li>
+        <li><a href="https://coventhomes.com/sell/wholesalers">Covent Homes</a><span>Detached houses · 10 states</span>
+          <p>Markets include TX, GA, TN, FL, IN, MO, KS, NC, CA, and AL. Reviews early leads and deals under contract. Publishes assignment and double-close options. Submit the address and photos, then confirm the active ZIPs and price limits.</p></li>
+        <li><a href="https://nilpatelrealestate.com/submit-a-deal/">Nil Patel Real Estate</a><span>Houses and infill land · Metro Atlanta</span>
+          <p>Reviews distressed houses, townhomes, duplexes, small multifamily, and infill tear-down lots. Publishes assignment and double-close options. Send contract status, price, comparable sales, estimated repairs, and photos.</p></li>
+        <li><a href="https://dallashomesforcash.com/wholesalers">Dallas Homes for Cash</a><span>Wholesaler partner · Dallas–Fort Worth</span>
+          <p>Requires a signed purchase contract, inspection access, address, estimated resale value, repair estimate, photos, contract price, and proposed fee. Usually partners to find an end buyer. Direct purchases are occasional.</p></li>
+      </ul>
+    </details>
     <p><a href="https://www.usa.gov/real-estate-sales">Federal property and land listings</a> · You can also add a deal from any state to WholeStack.</p>
   </section>
   <script nonce="${nonce}">

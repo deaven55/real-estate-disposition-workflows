@@ -131,6 +131,7 @@ function reviewedSalesPanel(county, parcel, now = Date.now()) {
   </section>`;
 }
 
+/** @type {[string, string, [("house" | "land"), string, string, string][]][]} */
 const nationalBuyerMarkets = [
   ["AL","Alabama",[["house","https://newdayproperties.com/faqs/","New Day Properties","Alabama as-is homes"],["land","https://harrislandwork.com/","Harris Family Landwork","Alabama land. Reviews access, size and terrain."]]],
   ["AK","Alaska",[["house","https://alaska.as-ishomebuyer.com/we-buy-houses/","As-Is Home Buyer Alaska","Alaska as-is home inquiries"],["land","https://libertypropertysolutions.org/states/alaska","Liberty Property Solutions","Alaska parcel submissions"]]],
@@ -417,7 +418,7 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
       <input type="hidden" name="csrf" value="${csrf}">
       <p><label>Street address <input name="street" required maxlength="200"></label></p>
       <p><label>City <input name="city" required maxlength="80"></label></p>
-      <p><label>State <input name="state" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" value="NC"></label></p>
+      <p><label>State <input name="state" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="address-level1" placeholder="State code"></label></p>
       <p><label>ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric"></label></p>
       <p><label>Property type <select name="kind"><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label></p>
       <p><label>Seller asking price ($) <input name="ask" required type="number" min="1" step="any"></label></p>

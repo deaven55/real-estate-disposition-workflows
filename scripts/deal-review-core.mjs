@@ -7,10 +7,11 @@ export async function requestConvex(name, args, serviceUrl, token) {
       throw new Error("Invalid Convex review service URL");
     }
     const response = await fetch(endpoint, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+      method: "POST", redirect: "manual", signal: AbortSignal.timeout(15000),
       headers: {"Authorization":"Bearer " + token, "Content-Type":"application/json"},
       body: JSON.stringify(args),
     });
+    // Fail on redirects without forwarding the review token to another URL.
     if (!response.ok) throw new Error("Convex review request failed");
     return (await response.json()).data;
 }
@@ -922,8 +923,8 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       await convex("staging:approveDeal", { dealId });
       return response.writeHead(303, { Location: "/?approved=1" }).end();
     }
-    response.writeHead(404).end();
+    return response.writeHead(404).end();
   } catch {
-    response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end("Convex could not complete the request. Return to Staged Deals and retry.");
+    return response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end("Convex could not complete the request. Return to Staged Deals and retry.");
   }
 }

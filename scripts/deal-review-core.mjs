@@ -416,9 +416,27 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
         <p><strong>Hold for price and access review.</strong> The listing history shows a February sale at $36,500. A separate 20-acre parcel in Cook sold for $35,000 that month. Check whether the February sale covered the same acreage, what has changed, and whether access is recorded.</p>
         <p><a href="https://www.homes.com/property/1874-johnson-rd-cook-mn/429dp3llty6j0/">Subject sale history</a> · <a href="https://www.coldwellbankerhomes.com/mn/cook/xxxx-w-riek-rd/pid_68649622/">Nearby land sale</a></p></li>
       <li><a href="https://www.redfin.com/IN/Indianapolis/2437-N-Dearborn-St-46218/home/82158682">2437 N Dearborn St, Indianapolis, IN 46218</a><span>Covent Homes prospect · As-is single-family · $64,900 asking</span>
-        <p>Indiana and single-family housing fit Covent’s published intake criteria. The listing shows five bedrooms and two bathrooms. A larger as-is home on Station Street sold for $94,900 under different sale terms.</p>
-        <p><strong>Review repairs and resale comps.</strong> Confirm inspection access and finished living area. Use renovated sales of similar size and condition after repairs before estimating resale value.</p>
-        <p><a href="https://www.homes.com/property/2717-station-st-indianapolis-in/08p0r1q98v0v2/">Nearby as-is sale</a></p></li>
+        <p>Indiana and single-family housing fit Covent’s published criteria. Listing sources show 1,392 sq ft of living area and 2,132 sq ft total building area. The MLS places two bedrooms and one bathroom in the basement. Confirm finished area, permits, and bedroom egress before using all five bedrooms in the valuation.</p>
+        <h4>Closed-sale references</h4>
+        <ul>
+          <li><a href="https://www.redfin.com/IN/Indianapolis/2926-N-Gale-St-46218/home/82175327">2926 N Gale St</a> · $148,000, Aug. 7 · updated 3-bed, 1-bath house.</li>
+          <li><a href="https://www.realtor.com/realestateandhomes-detail/3320-E-26th-St_Indianapolis_IN_46218_M40313-18976">3320 E 26th St</a> · $156,500, Mar. 16 · renovated 3-bed, 2-bath house with 1,068 sq ft.</li>
+          <li><a href="https://www.homes.com/property/3514-e-30th-st-indianapolis-in/fb6tldkcnbl73/">3514 E 30th St</a> · $175,000, Mar. 3 · fully renovated and expanded 4-bed, 2-bath house with 1,404 sq ft.</li>
+        </ul>
+        <p>The <a href="https://bluprintrealestategroup.com/sold-listing/detail/1200801155/2930-N-Dearborn-ST-Indianapolis-IN">same-street $238,000 sale</a> was a four-unit property and is excluded from the single-family references. The <a href="https://www.homes.com/property/2717-station-st-indianapolis-in/08p0r1q98v0v2/">Station Street as-is sale</a> is context for condition and sale terms.</p>
+        <p><strong>Hold for inspection and repair scope.</strong> Ask the listing broker about occupancy, access, the condition of major systems, and the basement. The sale references do not establish an after-repair value for this house.</p>
+        <details>
+          <summary>Model an offer for the Indianapolis house</summary>
+          <p>Enter your own resale and cost assumptions. This calculation does not save an offer or contact a buyer.</p>
+          <form class="lead-offer" method="post" action="/lead-review/offer">
+            <input type="hidden" name="csrf" value="${csrf}">
+            <input type="hidden" name="market" value="46218">
+            <input type="hidden" name="kind" value="SFR">
+            ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
+            <button type="submit" disabled>Calculate and check buyers</button>
+            <p role="status" class="lead-offer-result"></p>
+          </form>
+        </details></li>
     </ul>
   </details>
   <h2 id="property-tools">Property tools</h2>

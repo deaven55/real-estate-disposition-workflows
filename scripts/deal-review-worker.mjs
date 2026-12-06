@@ -19,6 +19,11 @@ function openResearchInbox(database) {
       `).all();
       return results;
     },
+    async find(id) {
+      return database.prepare(
+        "SELECT state, zip, property_type, asking_price FROM research_leads WHERE id = ?"
+      ).bind(id).first();
+    },
     async save(lead) {
       const {meta} = await database.prepare(`
         INSERT INTO research_leads (address, address_key, city, state, zip, property_type, asking_price,
@@ -75,6 +80,17 @@ export default {
       host:url.host, allowedHosts:new Set([url.host]), allowedOrigins:new Set([url.origin]), csrf,
       convex:(name, args) => requestConvex(name, args, env.WHOLESTACK_REVIEW_CONVEX_URL, token),
       research:env.RESEARCH_DB ? openResearchInbox(env.RESEARCH_DB) : null,
+      screenResearch:env.DEAL_AI ? async (lead) => {
+        const result = await env.DEAL_AI.run("@cf/meta/llama-3.1-8b-instruct-fp8-fast", {
+          messages:[
+            {role:"system", content:"You are the Draven Real Estate research assistant. Give a brief preliminary wholesaling review using only the facts supplied. Use three short paragraphs: Known facts, Missing evidence, Next checks. Flag the local transaction or disclosure check. For land consider recorded access, zoning, usable acreage, utilities and comparable sales; for houses consider condition, finished area, repairs, and comparable closed sales. A $10,000 assignment fee is a target; explain what still needs to be known to assess it. Never make up a valuation, repair budget, title or legal conclusion, seller motivation, buyer fit or offer price. The operator alone approves deals and signs contracts. You cannot take actions."},
+            {role:"user", content:JSON.stringify(lead)},
+          ],
+          max_tokens:320,
+          temperature:0.15,
+        });
+        return typeof result.response === "string" ? result.response.trim().slice(0, 2400) : null;
+      } : null,
       buyerRoster:async () => {
         const roster = env.WHOLESTACK_BUYER_ROSTER;
         return roster ? JSON.parse(roster) : null;

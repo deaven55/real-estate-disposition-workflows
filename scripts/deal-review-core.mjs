@@ -227,7 +227,7 @@ function nationalBuyerDirectory(nonce) {
           <p>Requires a signed purchase contract, inspection access, address, estimated resale value, repair estimate, photos, contract price, and proposed fee. Usually partners to find an end buyer. Direct purchases are occasional.</p></li>
       </ul>
     </details>
-    <p><a href="https://www.usa.gov/real-estate-sales">Federal property and land listings</a> · You can also add a deal from any state to WholeStack.</p>
+    <p><a href="https://www.usa.gov/real-estate-sales">Federal property and land listings</a> · You can also add a deal from any state to Draven Real Estate.</p>
   </section>
   <script nonce="${nonce}">
     (() => {
@@ -264,7 +264,7 @@ const researchMessages = {
   unavailable:"Research storage is unavailable. Try again later.",
 };
 
-function researchInbox(rows, csrf, result) {
+function researchInbox(rows, csrf, result, aiAvailable) {
   const message = Object.hasOwn(researchMessages, result) ? researchMessages[result] : "";
   const fields = rows === null ? `<p>Research storage is currently unavailable.</p>` : `
     <details><summary>Save a research lead</summary>
@@ -286,6 +286,12 @@ function researchInbox(rows, csrf, result) {
       <a href="${escape(row.source_url)}" rel="noreferrer">${escape(row.address + ", " + row.city + ", " + row.state + " " + row.zip)}</a>
       <span>${escape(row.property_type)} · ${row.asking_price == null ? "Asking price unknown" : currency.format(row.asking_price) + " asking"}</span>
       ${row.notes ? `<p>${escape(row.notes)}</p>` : ""}
+      ${aiAvailable ? `<form class="research-ai" action="/research/ai-screen" method="post">
+        <input type="hidden" name="csrf" value="${csrf}">
+        <input type="hidden" name="id" value="${escape(row.id)}">
+        <button type="submit" disabled>Run AI review</button>
+        <p role="status" class="research-ai-result"></p>
+      </form>` : ""}
       <form class="draft deal-filters" action="/research/status" method="post">
         <input type="hidden" name="csrf" value="${csrf}">
         <input type="hidden" name="id" value="${escape(row.id)}">
@@ -298,6 +304,7 @@ function researchInbox(rows, csrf, result) {
   return `<section class="draft" id="research-inbox" aria-labelledby="research-inbox-title">
     <h2 id="research-inbox-title">Research inbox</h2>
     <p>Save a lead in any state before you have a resale estimate or repair budget.</p>
+    <p>AI can flag what to verify. You approve deals and sign contracts.</p>
     ${message ? `<p role="status">${message}</p>` : ""}
     ${fields}
   </section>`;
@@ -325,7 +332,7 @@ function researchLead(form) {
   return {address, addressKey, city, state, zip, kind, ask, source:link.href, notes};
 }
 
-function page(deals, message, nonce, csrf, catawba, gaston, researchRows, researchResult) {
+function page(deals, message, nonce, csrf, catawba, gaston, researchRows, researchResult, aiAvailable) {
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
   const countyInbox = (discovery, county, id, sourceUrl) => {
     const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
@@ -381,7 +388,7 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
       <button name="dealId" value="${escape(deal.id)}" aria-label="Approve ${escape(deal.address)}">Approve</button>
     </form>`}</td></tr>`).join("");
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DRAVEN Real Estate | WholeStack</title>
+  <title>Draven Real Estate</title>
   <style>
     body{margin:0;background:#f4f5f9;color:#1f2437;font:16px system-ui,sans-serif}
     main{max-width:68rem;margin:auto;padding:clamp(1rem,5vw,4rem)}
@@ -409,6 +416,7 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
     body{background:#f6f4fa;color:var(--ink);line-height:1.5}
     main{max-width:70rem;padding:clamp(1rem,4vw,2.75rem)}
     main>header{padding:clamp(1.15rem,4vw,2.3rem);background:linear-gradient(118deg,#23163e,#432b73 76%,#553b82);color:#fff;border-radius:1rem}
+    .research-ai{margin:.85rem 0 .5rem}.research-ai-result{white-space:pre-wrap;overflow-wrap:anywhere}
     .workspace-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1.1rem}
     .workspace-actions a{display:inline-flex;align-items:center;min-height:44px;padding:.55rem .95rem;border-radius:.55rem;background:#f7f2ff;color:#35245e;font-weight:700;text-decoration:none}
     .workspace-actions a:last-child{background:transparent;border:1px solid #bbabd9;color:white}
@@ -475,7 +483,7 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
     .buyer-directory a{color:var(--purple);font-weight:700}
     .buyer-directory span,.buyer-directory p{display:block;margin:.2rem 0;color:var(--muted);font-size:.875rem}
   </style>
-  <main><header><strong>DRAVEN Real Estate</strong><h1>WholeStack</h1>
+  <main><header><h1>Draven Real Estate</h1>
     <div class="workspace-actions"><a href="#research-inbox">Review leads</a><a href="#buyer-prospects">Find buyers</a></div>
   </header>
   <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#research-inbox">Research inbox</a><a href="#lead-inbox">County notices</a><a href="#automation">Automation</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
@@ -491,7 +499,7 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
   </details>
   ${catawbaInbox}
   ${gastonInbox}
-  ${researchInbox(researchRows, csrf, researchResult)}
+  ${researchInbox(researchRows, csrf, researchResult, aiAvailable)}
   <details>
     <summary>Buyer-first research leads</summary>
     <p>Listings reviewed December 6, 2026. Recheck availability and current asking prices before contacting anyone.</p>
@@ -660,7 +668,7 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
   <th>Property</th><th>Asking price</th><th>ARV</th><th>Score</th><th>Approval</th>
   </tr></thead><tbody>${rows || '<tr><td colspan="5">No deals available.</td></tr>'}</tbody></table></div>
   ${deals.some((deal) => deal.active) ? `<details><summary>Buyer message drafts for approved deals</summary>
-    <p>Copy a draft into <strong>WholeStack Test SMS</strong> on your iPhone and review the recipient and message before sending.</p>
+    <p>Copy a draft into your iPhone SMS shortcut and review the recipient and message before sending.</p>
     ${deals.filter((deal) => deal.active).map((deal) => `<article class="draft"><label><strong>${escape(deal.address)}</strong><br>
       <textarea rows="3">Hi [First name], it's Robert. I have a property at ${escape(deal.address)} listed at ${currency.format(deal.askingPrice)}. Would you like the details?</textarea></label><button type="button" data-copy-draft>Copy message</button> <span role="status"></span></article>`).join("")}
   </details>` : ""}</main>
@@ -832,6 +840,25 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
         if (!type.value) type.value = "SFR";
         form.querySelector(".lead-offer-result").textContent = "";
         button.parentElement.querySelector(".reviewed-sales-status").textContent = "Scenario inputs filled. Add costs and buyer requirements to calculate.";
+      });
+    }
+    for (const form of document.querySelectorAll(".research-ai")) {
+      const button = form.querySelector("button");
+      const output = form.querySelector(".research-ai-result");
+      button.disabled = false;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        output.textContent = "Reviewing lead…";
+        try {
+          const response = await fetch(form.action, {method:"POST", body:new URLSearchParams(new FormData(form))});
+          const data = await response.json();
+          output.textContent = response.ok ? data.review : data.error;
+        } catch {
+          output.textContent = "AI review is unavailable. Try again later.";
+        } finally {
+          button.disabled = false;
+        }
       });
     }
     for (const form of document.querySelectorAll(".lead-offer")) {
@@ -1033,7 +1060,7 @@ function aerialImageUrl(geometry) {
   return url.href;
 }
 
-export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales, buyerRoster = async () => null, research = null}) {
+export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales, buyerRoster = async () => null, research = null, screenResearch = null}) {
   response.setHeader("Cache-Control", "no-store");
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
   response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src https://services.nconemap.gov; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
@@ -1111,9 +1138,9 @@ export async function handleReview(request, response, {host, allowedHosts, allow
         research ? research.list().catch(() => null) : null,
       ]);
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, catawba, gaston, researchRows, url.searchParams.get("research")));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, catawba, gaston, researchRows, url.searchParams.get("research"), Boolean(screenResearch)));
     }
-    const researchPost = url.pathname === "/research/save" || url.pathname === "/research/status";
+    const researchPost = ["/research/save", "/research/status", "/research/ai-screen"].includes(url.pathname);
     if (request.method === "POST" && (researchPost || ["/approve", "/intake", "/lead-review/offer"].includes(url.pathname))) {
       const origin = request.headers.origin;
       const sameOriginNavigation = request.headers["sec-fetch-site"] === "same-origin";
@@ -1131,6 +1158,21 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       }
       const form = new URLSearchParams(body);
       if (form.get("csrf") !== csrf) return response.writeHead(403).end("Approval form expired. Reload the queue and retry.");
+      if (url.pathname === "/research/ai-screen") {
+        const json = (status, body) => response.writeHead(status, {"Content-Type":"application/json"}).end(JSON.stringify(body));
+        const id = Number(form.get("id"));
+        if (!Number.isSafeInteger(id) || id < 1) return json(400, {error:"Choose a saved research lead."});
+        if (!research || !screenResearch) return json(503, {error:"AI review is unavailable."});
+        try {
+          const lead = await research.find(id);
+          if (!lead) return json(404, {error:"Research lead was not found."});
+          const review = await screenResearch(lead);
+          if (!review) return json(502, {error:"AI review returned no result. Try again."});
+          return json(200, {review});
+        } catch {
+          return json(503, {error:"AI review is unavailable. Try again later."});
+        }
+      }
       if (researchPost) {
         const redirect = result => response.writeHead(303, {Location:"/?research=" + result + "#research-inbox"}).end();
         if (!research) return redirect("unavailable");

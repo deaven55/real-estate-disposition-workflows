@@ -34,10 +34,13 @@ function reviewOffer(form, roster) {
     return value?.trim() ? Number(value) : NaN;
   });
   const [resaleLow, resaleHigh, costs, profit, fee] = amounts;
+  const askInput = form.get("sellerAsk")?.trim();
+  const sellerAsk = askInput ? Number(askInput) : null;
   const market = form.get("market");
   const kind = form.get("kind");
   if (amounts.some(value => !Number.isFinite(value) || value < 0 || value > 100_000_000) ||
       resaleLow <= 0 || resaleHigh < resaleLow ||
+      (sellerAsk !== null && (!Number.isFinite(sellerAsk) || sellerAsk <= 0 || sellerAsk > 100_000_000)) ||
       !/^[0-9]{5}$/.test(market ?? "") || !["SFR", "Duplex", "Multi", "Land"].includes(kind)) {
     return null;
   }
@@ -57,7 +60,13 @@ function reviewOffer(form, roster) {
     Number.isFinite(buyer.maxPrice) && buyer.maxPrice >= buyerPrice &&
     (buyer.minPrice === undefined || (Number.isFinite(buyer.minPrice) && buyer.minPrice <= buyerPrice))
   ).slice(0, 10).map(buyer => buyer.name.trim().slice(0, 120)) : [];
-  return {offer, buyerPrice, matches: [...new Set(matches)], rosterAvailable: Array.isArray(roster)};
+  const assignmentAtAsk = sellerAsk === null ? null : {
+    low: Math.max(0, Math.floor(buyerCeiling - sellerAsk)),
+    high: Math.max(0, Math.floor(resaleHigh - costs - profit - sellerAsk)),
+    targetFitsLow: sellerAsk + fee <= buyerCeiling,
+    targetFitsHigh: sellerAsk + fee <= resaleHigh - costs - profit,
+  };
+  return {offer, assignmentAtAsk, buyerPrice, matches: [...new Set(matches)], rosterAvailable: Array.isArray(roster)};
 }
 
 // Manually reviewed Canopy MLS sales published by Redfin, keyed to the county parcel.
@@ -333,7 +342,8 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
           <input type="hidden" name="csrf" value="${csrf}">
           <label>Confirmed property ZIP <input name="market" required pattern="[0-9]{5}" inputmode="numeric" value="${escape(row.address.match(/(?:^|[^0-9])([0-9]{5})(?:-[0-9]{4})?$/)?.[1] ?? "")}"></label>
           <label>Confirmed property type <select name="kind" required><option value="">Select type</option><option>SFR</option><option>Duplex</option><option>Multi</option><option>Land</option></select></label>
-          ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
+          ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01"${key === "fee" ? ' value="10000"' : ""} required></label>`).join("")}
+          <label>Seller asking price, if known ($)<input name="sellerAsk" type="number" inputmode="decimal" min="0.01" max="100000000" step="0.01"></label>
           <button type="submit" disabled>Calculate and check buyers</button>
           <p role="status" class="lead-offer-result"></p>
         </form>
@@ -398,7 +408,10 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
     *{box-sizing:border-box}
     body{background:#f6f4fa;color:var(--ink);line-height:1.5}
     main{max-width:70rem;padding:clamp(1rem,4vw,2.75rem)}
-    main>header{padding:1.25rem 1.35rem;background:#251944;color:#fff;border-radius:1rem}
+    main>header{padding:clamp(1.15rem,4vw,2.3rem);background:linear-gradient(118deg,#23163e,#432b73 76%,#553b82);color:#fff;border-radius:1rem}
+    .workspace-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1.1rem}
+    .workspace-actions a{display:inline-flex;align-items:center;min-height:44px;padding:.55rem .95rem;border-radius:.55rem;background:#f7f2ff;color:#35245e;font-weight:700;text-decoration:none}
+    .workspace-actions a:last-child{background:transparent;border:1px solid #bbabd9;color:white}
     main>header strong{font-size:.85rem;color:#ddd0fa}h1{line-height:1.12;margin:.25rem 0 0}
     h2{font-size:1.2rem;line-height:1.25;margin:1.6rem 0 .65rem}
     .dashboard-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.85rem 0 1rem}
@@ -462,7 +475,9 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
     .buyer-directory a{color:var(--purple);font-weight:700}
     .buyer-directory span,.buyer-directory p{display:block;margin:.2rem 0;color:var(--muted);font-size:.875rem}
   </style>
-  <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
+  <main><header><strong>DRAVEN Real Estate</strong><h1>WholeStack</h1>
+    <div class="workspace-actions"><a href="#research-inbox">Review leads</a><a href="#buyer-prospects">Find buyers</a></div>
+  </header>
   <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#research-inbox">Research inbox</a><a href="#lead-inbox">County notices</a><a href="#automation">Automation</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
 
   <details id="automation" open>
@@ -502,7 +517,8 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
             <input type="hidden" name="csrf" value="${csrf}">
             <input type="hidden" name="market" value="46218">
             <input type="hidden" name="kind" value="SFR">
-            ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required></label>`).join("")}
+            ${offerFields.map(([key, label]) => `<label>${label} ($)<input name="${key}" type="number" inputmode="decimal" min="0" max="100000000" step="0.01"${key === "fee" ? ' value="10000"' : ""} required></label>`).join("")}
+            <label>Seller asking price, if known ($)<input name="sellerAsk" value="64900" type="number" inputmode="decimal" min="0.01" max="100000000" step="0.01"></label>
             <button type="submit" disabled>Calculate and check buyers</button>
             <p role="status" class="lead-offer-result"></p>
           </form>
@@ -838,7 +854,16 @@ function page(deals, message, nonce, csrf, catawba, gaston, researchRows, resear
             : data.buyerPrice === null ? "A positive conservative offer is needed to check buyers."
             : data.matches.length ? "Cash-buyer matches at " + money.format(data.buyerPrice) + ": " + data.matches.join(", ") + "."
             : "No verified cash buyers in the roster fit the ZIP, property type, and price.";
-          result.textContent = offer + "\\n" + buyers;
+          const atAsk = data.assignmentAtAsk;
+          let assignment = "";
+          if (atAsk) {
+            const target = atAsk.targetFitsLow ? "The target fits the low resale case."
+              : atAsk.targetFitsHigh ? "The target only fits toward the high resale case."
+              : "The target falls short in both cases.";
+            assignment = "\\n" + "Fee room at asking price: " + money.format(atAsk.low) + " to " +
+              money.format(atAsk.high) + " before your own expenses. " + target;
+          }
+          result.textContent = offer + assignment + "\\n" + buyers;
         } catch (error) {
           result.textContent = error.message;
         } finally {

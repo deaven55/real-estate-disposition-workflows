@@ -407,6 +407,20 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
   </details>
   ${catawbaInbox}
   ${gastonInbox}
+  <details>
+    <summary>Buyer-first research leads</summary>
+    <p>Listings reviewed December 6, 2026. Recheck availability and current asking prices before contacting anyone.</p>
+    <ul class="buyer-directory">
+      <li><a href="https://www.landsearch.com/properties/1874-johnson-rd-cook-mn-55723/5712567">1874 Johnson Rd, Cook, MN 55723</a><span>Blue Ox Land Co. prospect · 21.5 acres · $68,000 asking</span>
+        <p>Rural acreage fits Blue Ox’s published size preference. The listing describes road access and reports an asking price of about $3,163 per acre.</p>
+        <p><strong>Hold for price and access review.</strong> The listing history shows a February sale at $36,500. A separate 20-acre parcel in Cook sold for $35,000 that month. Check whether the February sale covered the same acreage, what has changed, and whether access is recorded.</p>
+        <p><a href="https://www.homes.com/property/1874-johnson-rd-cook-mn/429dp3llty6j0/">Subject sale history</a> · <a href="https://www.coldwellbankerhomes.com/mn/cook/xxxx-w-riek-rd/pid_68649622/">Nearby land sale</a></p></li>
+      <li><a href="https://www.redfin.com/IN/Indianapolis/2437-N-Dearborn-St-46218/home/82158682">2437 N Dearborn St, Indianapolis, IN 46218</a><span>Covent Homes prospect · As-is single-family · $64,900 asking</span>
+        <p>Indiana and single-family housing fit Covent’s published intake criteria. The listing shows five bedrooms and two bathrooms. A larger as-is home on Station Street sold for $94,900 under different sale terms.</p>
+        <p><strong>Review repairs and resale comps.</strong> Confirm inspection access and finished living area. Use renovated sales of similar size and condition after repairs before estimating resale value.</p>
+        <p><a href="https://www.homes.com/property/2717-station-st-indianapolis-in/08p0r1q98v0v2/">Nearby as-is sale</a></p></li>
+    </ul>
+  </details>
   <h2 id="property-tools">Property tools</h2>
   <details><summary>Catawba County sale candidates</summary>
     <form id="comp-search" class="draft">

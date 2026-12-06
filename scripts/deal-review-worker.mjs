@@ -45,6 +45,10 @@ export default {
     }, response, {
       host:url.host, allowedHosts:new Set([url.host]), allowedOrigins:new Set([url.origin]), csrf,
       convex:(name, args) => requestConvex(name, args, env.WHOLESTACK_REVIEW_CONVEX_URL, token),
+      buyerRoster:async () => {
+        const roster = env.WHOLESTACK_BUYER_ROSTER;
+        return roster ? JSON.parse(roster) : null;
+      },
       countySales:async () => {
         const data = await env.COUNTY_SALES?.get("catawba-sales", "json");
         if (!Array.isArray(data)) throw new Error("Missing county index");

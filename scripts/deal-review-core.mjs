@@ -131,6 +131,107 @@ function reviewedSalesPanel(county, parcel, now = Date.now()) {
   </section>`;
 }
 
+const nationalBuyerMarkets = [
+  ["AL","Alabama",[["house","https://newdayproperties.com/faqs/","New Day Properties","Alabama as-is homes"],["land","https://harrislandwork.com/","Harris Family Landwork","Alabama land. Reviews access, size and terrain."]]],
+  ["AK","Alaska",[["house","https://alaska.as-ishomebuyer.com/we-buy-houses/","As-Is Home Buyer Alaska","Alaska as-is home inquiries"],["land","https://libertypropertysolutions.org/states/alaska","Liberty Property Solutions","Alaska parcel submissions"]]],
+  ["AZ","Arizona",[["house","https://planetazholdings.com/","Planet AZ Holdings","Phoenix metro, including Scottsdale. Cash or terms."],["land","https://www.first48offers.com/land/arizona/how-we-buy-land/","First 48 Offers","Arizona land"]]],
+  ["AR","Arkansas",[["house","https://mantlepropertybuyers.com/contact/","Mantle Property Buyers","Central Arkansas"],["land","https://skyriverproperties.com/sell-land/arkansas/","Sky River Properties","Arkansas land"]]],
+  ["CA","California",[["house","https://www.californiacashbuyer.com/contact-us/","California Cash Buyer","California cash-offer inquiries"],["land","https://www.landbuyers.com/states/sell-land-in-california","Land Buyers","California land"]]],
+  ["CO","Colorado",[["house","https://hbrcolorado.com/index.html","HBR Colorado","Colorado Springs and nearby markets"],["land","https://colandbuyers.com/","Colorado Land Buyers","Rural vacant land"]]],
+  ["CT","Connecticut",[["house","https://www.connecticutwebuyhouses.com/tell-us-about-your-property/","Connecticut We Buy Houses","As-is Connecticut houses"],["land","https://wallstreetgroupllc.com/sell-your-land-connecticut/","Wall Street Group","Connecticut land"]]],
+  ["DE","Delaware",[["house","https://www.delawarecashhousebuyers.com/contact-us/","Delaware Cash House Buyers","Buys houses to renovate and resell"],["land","https://wallstreetgroupllc.com/sell-your-land-delaware/","Wall Street Group","Delaware land"]]],
+  ["FL","Florida",[["house","https://danbuysfloridahomes.com/","Dan Buys Florida Homes","Advertises as-is houses across all 67 counties. May buy or assign."],["land","https://www.fllandassets.com/situations/vacant-abandoned","Florida Land Assets","Vacant or abandoned Florida land"]]],
+  ["GA","Georgia",[["house","https://jeffbuysrei.com/","Jeff Buys REI","Invites wholesale submissions across 22 Georgia counties. Advertises up to $1M ARV."],["land","https://rayvonrealestate.com/","Rayvon Real Estate","Georgia land"]]],
+  ["HI","Hawaii",[["house","https://www.hawaiicommunitydevelopmentinvestments.com/","Hawaii Community Development & Investment Group","As-is Hawaii houses"],["land","https://www.webuylandhawaii.com/contact-us/","We Buy Land Hawaii","Vacant land. Confirm island and access requirements."]]],
+  ["ID","Idaho",[["house","https://pivot21.com/","Pivot 21","Idaho Falls, Pocatello, Blackfoot, Rexburg and Shelley"],["land","https://wallstreetgroupllc.com/sell-your-land-idaho/","Wall Street Group","Idaho land"]]],
+  ["IL","Illinois",[["house","https://www.webuyilhousesforcash.com/contact-us/","We Buy IL Houses For Cash","Illinois house inquiries"],["land","https://evolvinghomesolutions.com/land/","Evolving Home Solutions","Vacant lots and land across Illinois"]]],
+  ["IN","Indiana",[["house","https://www.davebuyshousesindiana.com/contact","Dave Buys Houses","Direct principal purchase advertised"],["land","https://indianalandcompany.com/buy-land","Indiana Land Company","Land and farms in Indiana and Kentucky"]]],
+  ["IA","Iowa",[["house","https://parkstreetbuyers.com/contact-us-1","Park Street Buyers","Des Moines metro and other Iowa markets. Uses ownership or affiliate groups."],["land","https://blueoxlandco.com/sell-land-in-iowa","Blue Ox Land Co.","Iowa land"]]],
+  ["KS","Kansas",[["house","https://directhomeofferskc.com/","Direct Home Offers KC","Kansas City market"],["land","https://wallstreetgroupllc.com/sell-your-land-kansas/","Wall Street Group","Kansas land"]]],
+  ["KY","Kentucky",[["house","https://www.cashhomebuyersky.com/contact/","Cash Home Buyers KY","Kentucky cash-offer inquiries"],["land","https://dgschell.com/sell-your-land/","DG Schell Land Company","Kentucky land inquiries"]]],
+  ["LA","Louisiana",[["house","https://www.biggerequity.com/louisiana/","BiggerEquity","Claims as-is house coverage in every parish"],["land","https://www.elelsiland.com/","El El Si","North Louisiana land"]]],
+  ["ME","Maine",[["house","https://www.selltowaypointproperties.com/get-a-cash-offer-today/","Waypoint Properties","As-is Maine houses"],["land","https://wallstreetgroupllc.com/sell-your-land-maine/","Wall Street Group","Maine land"]]],
+  ["MD","Maryland",[["house","https://mdcashhomebuyers.com/contact-us/","MD Cash Home Buyers","Maryland cash-offer inquiries"],["land","https://sellmarylandland.com/contact/","Sell Maryland Land","Maryland land inquiries"]]],
+  ["MA","Massachusetts",[["house","https://valentgas.com/about/","Valentgas Properties","Plymouth area"],["land","https://hermodhomes.com/sell-land-massachusetts","Hermod Homes","Massachusetts land"]]],
+  ["MI","Michigan",[["house","https://cash4asis.com/","Cash4AsIs","Downriver communities and Monroe County"],["land","https://www.selllandcash.com/sell-land-michigan/","Sell Land Cash","Rural acreage, lots and agricultural land"]]],
+  ["MN","Minnesota",[["house","https://cashhomesminnesota.com/contact-us","We Buy MN Houses","Minnesota house inquiries"],["land","https://blueoxlandco.com/text-us","Blue Ox Land Co.","Vacant, rural and inherited land. Minnesota-based."]]],
+  ["MS","Mississippi",[["house","https://biernatinvestments.com/","Biernat Investments","Mississippi house inquiries"],["land","https://timberacquisitions.com/we-pay-cash-for-land-mississippi","Timber Acquisitions","Timber and acreage. Confirm tract minimum."]]],
+  ["MO","Missouri",[["house","https://www.selltousahome.com/about/st-louis-mo","USA Home Buyers","St. Louis City inquiries"],["land","https://skyriverproperties.com/sell-land/missouri/","Sky River Properties","Missouri land"]]],
+  ["MT","Montana",[["house","https://www.ibuymt.com/","Snowshoe Peak Investments","Montana cash-offer inquiries"],["land","https://landquestpro.com/","LandQuest Pro","Montana land. Bozeman-based."]]],
+  ["NE","Nebraska",[["house","https://gridnebraska.com/contact-us/","GRID Nebraska","Lincoln-area house inquiries"],["land","https://wallstreetgroupllc.com/sell-your-land-nebraska/","Wall Street Group","Nebraska land"]]],
+  ["NV","Nevada",[["house","https://www.plotpropertygroup.com/about/","Plot Property Group","Nevada house inquiries through Plot Property Group"],["land","https://wallstreetgroupllc.com/sell-your-land-nevada/","Wall Street Group","Nevada land"]]],
+  ["NH","New Hampshire",[["house","https://www.nekpropertypurchase.com/contact/","NEK Property Purchase","Regional provider. Confirm the New Hampshire town."],["land","https://wallstreetgroupllc.com/sell-your-land-new-hampshire/","Wall Street Group","New Hampshire land"]]],
+  ["NJ","New Jersey",[["house","https://heliosbuysnj.com/contact-us/","Helios Buys NJ","New Jersey house inquiries"],["land","https://libertypropertysolutions.org/states/new-jersey","Liberty Property Solutions","New Jersey parcels"]]],
+  ["NM","New Mexico",[["house","https://cashforhomesabq.com/","Cash for Homes ABQ","Albuquerque area"],["land","https://nmlot.com/sell","NMLOT","New Mexico parcel submissions"]]],
+  ["NY","New York",[["house","https://cashouseny.com/","Cashouse NY","New York house inquiries"],["land","https://www.cheapusland.com/sell-your-land/","CheapUSLand.com","Raw land in New York"]]],
+  ["NC","North Carolina",[["house","https://monthavencapital.com/service-areas/","Monthaven Home Buyers","Gaston, Cleveland, Lincoln and Catawba. Explicitly lists Ranlo and ZIP 28054."],["land","https://buy-sell.land/counties/catawba","Buy Sell Land NC","Catawba vacant lots, rural acreage and infill parcels"]]],
+  ["ND","North Dakota",[["house","https://www.solutioninvestmentsllc.com/how-we-buy-houses/","Solution Investments","Fargo–Moorhead market"],["land","https://www.landbuyers.com/states/sell-land-in-north-dakota","Land Buyers","Advertises vacant land in all 53 counties"]]],
+  ["OH","Ohio",[["house","https://ohinvestorgroup.com/","OH Investor Group","Cleveland-area inquiries"],["land","https://sellohioland.net/contact/","Sell Ohio Land","Ohio land inquiries"]]],
+  ["OK","Oklahoma",[["house","https://www.oklahomacashhomebuyer.com/our-company/","Oklahoma Cash Home Buyer","Tulsa and Oklahoma City are listed"],["land","https://skyriverproperties.com/sell-land/oklahoma/","Sky River Properties","Oklahoma land"]]],
+  ["OR","Oregon",[["house","https://www.ochbuyers.com/contact-us/","Oregon Cash Home Buyers","Oregon house inquiries"],["land","https://kltxchange.com/","Klamath Land and Timber Exchange","Oregon vacant land. Confirm tract type and region."]]],
+  ["PA","Pennsylvania",[["house","https://www.webuyhousesinpennsylvania.com/contact-us/","We Buy Houses In Pennsylvania","Pennsylvania cash-offer inquiries"],["land","https://wallstreetgroupllc.com/sell-your-land-pennsylvania/","Wall Street Group","Pennsylvania land"]]],
+  ["RI","Rhode Island",[["house","https://anchorhomebuyersri.com/contact-us/","Anchor Home Buyers","Rhode Island cash-offer inquiries"],["land","https://wallstreetgroupllc.com/sell-your-land-rhode-island/","Wall Street Group","Rhode Island land"]]],
+  ["SC","South Carolina",[["house","https://asquaredinvest.com/about-us/","A² Investments","South Carolina homebuyer prospect. Check permitted deal structure first."],["land","https://www.jellcapital.com/south-carolina","JELL Capital Investments","South Carolina land"]]],
+  ["SD","South Dakota",[["house","https://www.selltofirstlight.com/contact-us/","First Light Properties","Rapid City area"],["land","https://wallstreetgroupllc.com/sell-your-land-south-dakota/","Wall Street Group","South Dakota land"]]],
+  ["TN","Tennessee",[["house","https://www.realestatesolutionstn.com/contact-us/","Real Estate Solutions of Tennessee","Maryville area"],["land","https://www.jellcapital.com/tennessee","JELL Capital Investments","Tennessee land"]]],
+  ["TX","Texas",[["house","https://www.usaequityinvestors.com/sell-my-house-fast-texas/","USA Equity Investors","Texas cash-offer inquiries"],["land","https://shebuysland.com/","She Buys Land","Texas land. Also advertises Carolina coverage."]]],
+  ["UT","Utah",[["house","https://newleafbuyshomes.com/","New Leaf Home Buyers","Utah homebuyer prospect. Confirm target ZIP."],["land","https://sellutahland.net/contact/","Sell Utah Land","Vacant, rural and inherited lots in all 29 counties advertised"]]],
+  ["VT","Vermont",[["house","https://starthingvalley.com/sell/vermont","Star Thing Valley","As-is Vermont houses and land"],["land","https://vermontlandoffers.com/contact","Vermont Land Offers","Vermont land inquiries"]]],
+  ["VA","Virginia",[["house","https://www.sellyourvirginiahousenow.com/contact-us/","Home Investors of America","Virginia cash-offer inquiries"],["land","https://www.madibuilt.com/land-acquisition","MadiBuilt","Builder land acquisitions around Fredericksburg"]]],
+  ["WA","Washington",[["house","https://www.washingtonhomesolutions.com/cash-home-buyers","Washington Home Solutions","Direct as-is offers advertised"],["land","https://webuywashingtonland.net/contact/","We Buy Washington Land","Washington land inquiries"]]],
+  ["WV","West Virginia",[["house","https://onwardventuresre.com/get-a-cash-offer-today/","Onward Ventures RE","West Virginia, Ohio and Pennsylvania house inquiries"],["land","https://ohiovalleylandpartners.com/sell-land/west-virginia","Ohio Valley Land Partners","West Virginia vacant land"]]],
+  ["WI","Wisconsin",[["house","https://www.cashhousebuyerwi.com/contact-us/","Cash House Buyer WI","Wisconsin house inquiries"],["land","https://libertypropertysolutions.org/states/wisconsin","Liberty Property Solutions","Wisconsin parcels"]]],
+  ["WY","Wyoming",[["house","https://wyohouses.com/about-us/","Wyohouses","Wyoming house inquiries"],["land","https://www.landboss.net/sell-land-for-cash/wyoming","Land Boss","Vacant Wyoming land"]]],
+];
+
+function nationalBuyerDirectory(nonce) {
+  const stateOptions = nationalBuyerMarkets.map(([code, state]) =>
+    `<option value="${code}">${escape(state)}</option>`).join("");
+  const marketGroups = nationalBuyerMarkets.map(([code, state, entries]) =>
+    `<section data-buyer-market="${code}" hidden>
+      <h4>${escape(state)}</h4>
+      <ul class="buyer-directory">${entries.map(([property, url, name, note]) =>
+        `<li data-buyer-property="${property}"><a href="${escape(url)}">${escape(name)}</a>
+          <span>${property === "house" ? "House" : "Land"} prospect</span><p>${escape(note)}</p></li>`).join("")}</ul>
+    </section>`).join("");
+  return `<section class="draft" aria-labelledby="national-buyers-title">
+    <h3 id="national-buyers-title">U.S. buyer directory</h3>
+    <p>Browse 100 house and land prospect entries across all 50 states. Confirm their current buy box, funding, and whether they accept deals from wholesalers before relying on a prospect.</p>
+    <div class="deal-filters">
+      <label>State <select id="buyer-market" aria-controls="national-buyer-results"><option value="">Choose a state</option>${stateOptions}</select></label>
+      <label>Buyer property type <select id="buyer-property" aria-controls="national-buyer-results"><option value="">House and land</option><option value="house">House</option><option value="land">Land</option></select></label>
+    </div>
+    <p id="national-buyer-status" role="status">Choose a state to see buyer prospects.</p>
+    <div id="national-buyer-results">${marketGroups}</div>
+    <p><a href="https://www.usa.gov/real-estate-sales">Federal property and land listings</a> · You can also add a deal from any state to WholeStack.</p>
+  </section>
+  <script nonce="${nonce}">
+    (() => {
+      const market = document.querySelector("#buyer-market");
+      const property = document.querySelector("#buyer-property");
+      const status = document.querySelector("#national-buyer-status");
+      const groups = document.querySelectorAll("#national-buyer-results [data-buyer-market]");
+      function filterBuyers() {
+        let count = 0;
+        for (const group of groups) {
+          group.hidden = group.dataset.buyerMarket !== market.value;
+          if (group.hidden) continue;
+          for (const buyer of group.querySelectorAll("[data-buyer-property]")) {
+            buyer.hidden = Boolean(property.value && buyer.dataset.buyerProperty !== property.value);
+            if (!buyer.hidden) count++;
+          }
+        }
+        status.textContent = market.value
+          ? count + (count === 1 ? " prospect in " : " prospects in ") + market.selectedOptions[0].textContent + "."
+          : "Choose a state to see buyer prospects.";
+      }
+      market.addEventListener("change", filterBuyers);
+      property.addEventListener("change", filterBuyers);
+      filterBuyers();
+    })();
+  </script>`;
+}
+
 function page(deals, message, nonce, csrf, catawba, gaston) {
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
   const countyInbox = (discovery, county, id, sourceUrl) => {
@@ -382,6 +483,7 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
     </form>
   </details>
   <h2 id="buyer-prospects">Buyer prospects</h2>
+  ${nationalBuyerDirectory(nonce)}
   <details><summary>Gaston and Catawba shortlist</summary>
     <p>Public acquisition pages. Confirm the buy box, funding, and permission to send deals before adding a prospect to the matching roster.</p>
     <ul class="buyer-directory">

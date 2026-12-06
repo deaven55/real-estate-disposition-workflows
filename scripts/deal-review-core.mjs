@@ -247,7 +247,76 @@ function nationalBuyerDirectory(nonce) {
   </script>`;
 }
 
-function page(deals, message, nonce, csrf, catawba, gaston) {
+const researchStatuses = {new: "Needs review", underwriting: "Underwriting", hold: "On hold", archived: "Archived"};
+const researchMessages = {
+  saved:"Research lead saved.", duplicate:"This property is already in the research inbox.",
+  updated:"Research status updated.", stale:"The status has changed. Review the current status and try again.",
+  invalid:"Check the address, state, ZIP, asking price and source URL.",
+  unavailable:"Research storage is unavailable. Try again later.",
+};
+
+function researchInbox(rows, csrf, result) {
+  const message = Object.hasOwn(researchMessages, result) ? researchMessages[result] : "";
+  const fields = rows === null ? `<p>Research storage is currently unavailable.</p>` : `
+    <details><summary>Save a research lead</summary>
+      <form class="draft deal-filters" action="/research/save" method="post">
+        <input type="hidden" name="csrf" value="${csrf}">
+        <label>Street address <input name="address" maxlength="200" required autocomplete="street-address"></label>
+        <label>City <input name="city" maxlength="80" required autocomplete="address-level2"></label>
+        <label>State <select name="state" required autocomplete="address-level1"><option value="">Choose a state</option>
+          ${nationalBuyerMarkets.map(([code, state]) => `<option value="${code}">${escape(state)}</option>`).join("")}</select></label>
+        <label>ZIP <input name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required autocomplete="postal-code"></label>
+        <label>Property type <select name="kind" required><option value="">Choose type</option><option value="house">House</option><option value="land">Land</option><option value="other">Other</option></select></label>
+        <label>Asking price, if known ($) <input name="ask" type="number" inputmode="decimal" min="0.01" max="100000000" step="0.01"></label>
+        <label>Source link <input name="source" type="url" placeholder="https://" maxlength="800" required></label>
+        <label>Research notes <textarea name="notes" rows="3" maxlength="500"></textarea></label>
+        <button type="submit">Save research lead</button>
+      </form>
+    </details>
+    ${rows.length ? `<ul class="buyer-directory">${rows.map(row => `<li>
+      <a href="${escape(row.source_url)}" rel="noreferrer">${escape(row.address + ", " + row.city + ", " + row.state + " " + row.zip)}</a>
+      <span>${escape(row.property_type)} · ${row.asking_price == null ? "Asking price unknown" : currency.format(row.asking_price) + " asking"}</span>
+      ${row.notes ? `<p>${escape(row.notes)}</p>` : ""}
+      <form class="draft deal-filters" action="/research/status" method="post">
+        <input type="hidden" name="csrf" value="${csrf}">
+        <input type="hidden" name="id" value="${escape(row.id)}">
+        <input type="hidden" name="previous" value="${escape(row.status)}">
+        <label>Status <select name="status">${Object.entries(researchStatuses).map(([key, label]) =>
+          `<option value="${key}"${key === row.status ? " selected" : ""}>${label}</option>`).join("")}</select></label>
+        <button type="submit">Update status</button>
+      </form>
+    </li>`).join("")}</ul>` : `<p>No saved research leads yet.</p>`}`;
+  return `<section class="draft" id="research-inbox" aria-labelledby="research-inbox-title">
+    <h2 id="research-inbox-title">Research inbox</h2>
+    <p>Save a lead in any state before you have a resale estimate or repair budget.</p>
+    ${message ? `<p role="status">${message}</p>` : ""}
+    ${fields}
+  </section>`;
+}
+
+function researchLead(form) {
+  const field = name => (form.get(name) ?? "").trim();
+  const address = field("address");
+  const addressKey = address.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const city = field("city");
+  const state = field("state").toUpperCase();
+  const zip = field("zip");
+  const kind = field("kind");
+  const amount = field("ask");
+  const ask = amount ? Number(amount) : null;
+  const notes = field("notes");
+  const origin = field("source");
+  if (!addressKey || address.length > 200 || !city || city.length > 80 ||
+      !nationalBuyerMarkets.some(([code]) => code === state) || !/^[0-9]{5}$/.test(zip) ||
+      !["house", "land", "other"].includes(kind) || notes.length > 500 || !origin || origin.length > 800 ||
+      (ask !== null && (!Number.isFinite(ask) || ask < 0.01 || ask > 100000000))) return null;
+  let link;
+  try { link = new URL(origin); } catch { return null; }
+  if (link.protocol !== "https:" || link.username || link.password || link.href.length > 800) return null;
+  return {address, addressKey, city, state, zip, kind, ask, source:link.href, notes};
+}
+
+function page(deals, message, nonce, csrf, catawba, gaston, researchRows, researchResult) {
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
   const countyInbox = (discovery, county, id, sourceUrl) => {
     const notices = (discovery?.records ?? []).filter(row => row.auctionDate >= today)
@@ -394,7 +463,7 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
     .buyer-directory span,.buyer-directory p{display:block;margin:.2rem 0;color:var(--muted);font-size:.875rem}
   </style>
   <main><header><strong>WholeStack</strong><h1>DRAVEN Real Estate</h1></header>
-  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#lead-inbox">Needs Review</a><a href="#automation">Automation</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
+  <nav class="dashboard-nav" aria-label="Dashboard sections"><a href="#research-inbox">Research inbox</a><a href="#lead-inbox">County notices</a><a href="#automation">Automation</a><a href="#property-tools">Property tools</a><a href="#buyer-prospects">Buyers</a><a href="#staged-deals">Staged deals</a></nav>
 
   <details id="automation" open>
     <summary>Automation</summary>
@@ -407,6 +476,7 @@ function page(deals, message, nonce, csrf, catawba, gaston) {
   </details>
   ${catawbaInbox}
   ${gastonInbox}
+  ${researchInbox(researchRows, csrf, researchResult)}
   <details>
     <summary>Buyer-first research leads</summary>
     <p>Listings reviewed December 6, 2026. Recheck availability and current asking prices before contacting anyone.</p>
@@ -938,7 +1008,7 @@ function aerialImageUrl(geometry) {
   return url.href;
 }
 
-export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales, buyerRoster = async () => null}) {
+export async function handleReview(request, response, {host, allowedHosts, allowedOrigins, remoteOrigin, csrf, convex, countySales, buyerRoster = async () => null, research = null}) {
   response.setHeader("Cache-Control", "no-store");
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
   response.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src https://services.nconemap.gov; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'`);
@@ -1009,15 +1079,17 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       return response.end(csv);
     }
     if (request.method === "GET" && url.pathname === "/") {
-      const [deals, catawba, gaston] = await Promise.all([
+      const [deals, catawba, gaston, researchRows] = await Promise.all([
         convex("staging:listReviewDeals", {}),
         convex("leadDiscovery:catawba", {}).catch(() => null),
         convex("leadDiscovery:gaston", {}).catch(() => null),
+        research ? research.list().catch(() => null) : null,
       ]);
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, catawba, gaston));
+      return response.end(page(deals, url.searchParams.has("approved") ? "Deal approved." : url.searchParams.has("staged") ? "Deal saved to the queue." : "", nonce, csrf, catawba, gaston, researchRows, url.searchParams.get("research")));
     }
-    if (request.method === "POST" && ["/approve", "/intake", "/lead-review/offer"].includes(url.pathname)) {
+    const researchPost = url.pathname === "/research/save" || url.pathname === "/research/status";
+    if (request.method === "POST" && (researchPost || ["/approve", "/intake", "/lead-review/offer"].includes(url.pathname))) {
       const origin = request.headers.origin;
       const sameOriginNavigation = request.headers["sec-fetch-site"] === "same-origin";
       if (request.headers["sec-fetch-site"] === "cross-site" ||
@@ -1030,10 +1102,27 @@ export async function handleReview(request, response, {host, allowedHosts, allow
       let body = "";
       for await (const chunk of request) {
         body += chunk;
-        if (body.length > 2048) return response.writeHead(413).end();
+        if (body.length > (researchPost ? 8192 : 2048)) return response.writeHead(413).end();
       }
       const form = new URLSearchParams(body);
       if (form.get("csrf") !== csrf) return response.writeHead(403).end("Approval form expired. Reload the queue and retry.");
+      if (researchPost) {
+        const redirect = result => response.writeHead(303, {Location:"/?research=" + result + "#research-inbox"}).end();
+        if (!research) return redirect("unavailable");
+        try {
+          if (url.pathname === "/research/save") {
+            const lead = researchLead(form);
+            if (!lead) return redirect("invalid");
+            return redirect(await research.save(lead) ? "saved" : "duplicate");
+          }
+          const id = Number(form.get("id"));
+          const previous = form.get("previous");
+          const status = form.get("status");
+          if (!Number.isSafeInteger(id) || id < 1 || !Object.hasOwn(researchStatuses, status) ||
+              !Object.hasOwn(researchStatuses, previous)) return redirect("invalid");
+          return redirect(await research.updateStatus(id, previous, status) ? "updated" : "stale");
+        } catch { return redirect("unavailable"); }
+      }
       if (url.pathname === "/lead-review/offer") {
         const result = reviewOffer(form, await buyerRoster().catch(() => null));
         if (!result) return response.writeHead(400).end("Invalid offer inputs");

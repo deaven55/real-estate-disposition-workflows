@@ -35,3 +35,7 @@ The dashboard reads this index on request. You can set WHOLESTACK_COUNTY_SALES t
 ## Cloudflare Worker migration
 
 The Worker shares the dashboard renderer and routes with Codespaces. The provided Wrangler configuration starts with its public route and preview URLs disabled. Before enabling a production URL, protect it with Cloudflare Access and restrict the policy to the operator. The Worker also requires a Cloudflare-verified identity that matches WHOLESTACK_OPERATOR_EMAIL. Set WHOLESTACK_REVIEW_ORIGIN to the exact HTTPS dashboard origin and WHOLESTACK_REVIEW_CONVEX_URL to the Convex HTTP actions origin. Store the same dedicated WHOLESTACK_REVIEW_TOKEN as a secret in Convex and the Worker. The county sales feature reads the catawba-sales JSON key from the optional COUNTY_SALES KV binding.
+
+## Private research inbox
+
+Create a D1 database and apply `scripts/research-inbox.sql` once. Bind that database only to the private review Worker under `RESEARCH_DB`. The inbox uses the existing operator Access check and form origin validation. The Codespaces renderer shows an unavailable state until it has a compatible research adapter. The staging queue continues to require an asking price and resale estimate. Research entries are deduplicated by state, ZIP and normalized street address.

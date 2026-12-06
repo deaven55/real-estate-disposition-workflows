@@ -8,6 +8,35 @@ async function* bodyChunks(body) {
   yield decoder.decode();
 }
 
+function openResearchInbox(database) {
+  return {
+    async list() {
+      const {results} = await database.prepare(`
+        SELECT id, address, city, state, zip, property_type, asking_price, source_url, notes, status
+        FROM research_leads
+        ORDER BY (status = 'archived'), updated_at DESC, id DESC
+        LIMIT 100
+      `).all();
+      return results;
+    },
+    async save(lead) {
+      const {meta} = await database.prepare(`
+        INSERT INTO research_leads (address, address_key, city, state, zip, property_type, asking_price,
+          source_url, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(state, zip, address_key) DO NOTHING
+      `).bind(lead.address, lead.addressKey, lead.city, lead.state, lead.zip, lead.kind, lead.ask,
+        lead.source, lead.notes, Date.now()).run();
+      return meta.changes === 1;
+    },
+    async updateStatus(id, previous, status) {
+      const {meta} = await database.prepare(`
+        UPDATE research_leads SET status = ?, updated_at = ? WHERE id = ? AND status = ?
+      `).bind(status, Date.now(), id, previous).run();
+      return meta.changes === 1;
+    },
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (!ctx.access) return text(403, "Private Cloudflare Access sign-in required.");
@@ -45,6 +74,7 @@ export default {
     }, response, {
       host:url.host, allowedHosts:new Set([url.host]), allowedOrigins:new Set([url.origin]), csrf,
       convex:(name, args) => requestConvex(name, args, env.WHOLESTACK_REVIEW_CONVEX_URL, token),
+      research:env.RESEARCH_DB ? openResearchInbox(env.RESEARCH_DB) : null,
       buyerRoster:async () => {
         const roster = env.WHOLESTACK_BUYER_ROSTER;
         return roster ? JSON.parse(roster) : null;
